@@ -21,11 +21,12 @@ import { createPublicClient, http, erc20Abi, encodeFunctionData, parseUnits, for
 import { celo } from 'viem/chains';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ACTIVITY_WALLET, ATTRIBUTION_TAG, CORRIDORS, DEFAULT_CORRIDOR, RPC_URL,
-  SWAP_AMOUNT_USDT, USDT, CELOSCAN, RECIPIENT_ADDRESS, TEXTILE_REACTOR,
+  SWAP_AMOUNT_USDT, USDT, CELOSCAN, RECIPIENT_ADDRESS, TEXTILE_REACTOR, TEXTILE_API_KEY, CHAIN_ID,
 } from '../src/config.mjs';
 import { previewQuote, requestFirmQuote, buildTakerControlPayload, prepareSwapTx, prepareApprovalTx, submitFill, rfqStatus } from '../src/textile.mjs';
 import { evaluateOrder, DEFAULT_POLICY } from '../src/policy.mjs';
@@ -70,6 +71,22 @@ if (args.includes('--preapprove')) {
   console.log('a fresh in-window approval for that spender will be printed by the quote flow.');
   record({ type: 'payload_prepared', step: 'preapprove', spender: TEXTILE_REACTOR, amount: amountStr });
   process.exit(0);
+}
+
+// --- publish mode guard ------------------------------------------------------
+// --publish is the signing-page fallback: the Textile API sends no CORS
+// headers at all (preflight 404, no ACAO), so no browser can ever call it
+// directly — the pipeline fetches the firm quote server-side and publishes
+// a validated payload file the page can read back. Keyless firm requests
+// need a TakerControl proof fresh within 60 s, which cannot survive a
+// human relay, so publish mode requires an API key (with a key, no proof
+// is checked at all — see docs.textilecredit.com/api/v2/authentication).
+if (args.includes('--publish') && !TEXTILE_API_KEY) {
+  console.error('--publish needs TEXTILE_API_KEY (a Textile live API key, tx_live_…).');
+  console.error('Get one self-serve: open https://app.textilecredit.com/s/api-keys , sign in');
+  console.error('with any wallet, confirm an email (one short form), create a Live key, then run:');
+  console.error('  TEXTILE_API_KEY=tx_live_… node scripts/swap-textile.mjs --publish --amount 1.00');
+  process.exit(2);
 }
 
 // --- verify mode -----------------------------------------------------------
@@ -119,6 +136,96 @@ const preCheck = evaluateOrder(
 );
 console.log(`Policy pre-check: ${preCheck.decision.toUpperCase()} — ${preCheck.reasons.join('; ')}`);
 if (preCheck.decision !== 'allow') process.exit(1);
+
+// --- publish mode: firm quote here, payload for the signing page -----------
+if (args.includes('--publish')) {
+  const firmP = await requestFirmQuote({
+    sellToken: USDT.address, buyToken: corridor.address, sellAmount,
+    taker: ACTIVITY_WALLET, // keyed request: no takerProof (the key vouches for the taker)
+  });
+  if (firmP.status === 'no_quote' || !firmP.quote) {
+    console.log(`No firm quote: ${firmP.status} ${firmP.reason ?? ''}. Nothing was spent — re-run to try again.`);
+    process.exit(3);
+  }
+  const { rfqId: pRfqId, quote: pQuote } = firmP;
+  if (BigInt(pQuote.takerPays) > sellAmount) {
+    console.log(`Quote rejected: takerPays ${pQuote.takerPays} exceeds the requested sellAmount ${sellAmount}. Nothing was spent.`);
+    process.exit(1);
+  }
+  // The full response (incl. claimToken) stays LOCAL — the claim token is a
+  // credential for this RFQ and must never enter the public payload file.
+  writeFileSync(join(root, 'ledger', `quote-${pRfqId}.json`), JSON.stringify(firmP, null, 2));
+  const pRate = Number(pQuote.buyAmount) / 10 ** corridor.decimals / amountUsdt;
+  const pGate = evaluateOrder(
+    { corridor: corridor.symbol, amountUsdt, recipient: RECIPIENT_ADDRESS },
+    { previewRate, firmRate: pRate, expiresAt: Date.parse(pQuote.expiresAt) },
+    { spentTodayUsdt: spentTodayUsdt() },
+    policy,
+  );
+  console.log(`Firm quote ${pRfqId}: pay ${formatUnits(BigInt(pQuote.takerPays), USDT.decimals)} ${USDT.symbol}, receive ${formatUnits(BigInt(pQuote.buyAmount), corridor.decimals)} ${corridor.symbol}`);
+  console.log(`Policy gate on firm quote: ${pGate.decision.toUpperCase()} — ${pGate.reasons.join('; ')}`);
+  record({ type: 'firm_quote', rfqId: pRfqId, takerPays: pQuote.takerPays, buyAmount: pQuote.buyAmount, gate: pGate.decision, via: 'publish' });
+  if (pGate.decision !== 'allow') process.exit(1);
+
+  const pMsLeft = Date.parse(pQuote.expiresAt) - Date.now();
+  console.log(`Quote TTL observed: ${Math.round(pMsLeft / 1000)}s remaining at publish time.`);
+  if (!Number.isFinite(pMsLeft) || pMsLeft < 45_000) {
+    console.log('Quote dies too soon to hand off through the page — NOT published. Re-run when the signer is standing by.');
+    process.exit(3);
+  }
+
+  // Allowance-aware approval (same rules as the direct flow): if the
+  // standing allowance already covers takerPays, no approval ships at all.
+  const pTakerPays = BigInt(pQuote.takerPays);
+  const pAllowance = await pub.readContract({
+    address: USDT.address, abi: erc20Abi, functionName: 'allowance', args: [ACTIVITY_WALLET, pQuote.spender],
+  });
+  let pApprovalTx = null;
+  if (pAllowance >= pTakerPays) {
+    console.log(`Standing allowance ${formatUnits(pAllowance, USDT.decimals)} ${USDT.symbol} already covers takerPays — payload ships without an approval.`);
+  } else {
+    const ap = prepareApprovalTx(firmP, USDT.address); // validated against the quote
+    pApprovalTx = { to: ap.to, data: ap.data, value: String(ap.value ?? '0') };
+    if (pAllowance > 0n) console.log('Note: standing allowance is non-zero but insufficient — the page will zero it before this approval (Tether rule).');
+  }
+  const pSwap = prepareSwapTx(firmP, ATTRIBUTION_TAG); // target validated + tag appended
+  const payload = {
+    version: 1,
+    rfqId: pRfqId,
+    chainId: CHAIN_ID,
+    taker: ACTIVITY_WALLET,
+    amountStr,
+    takerPays: pQuote.takerPays,
+    buyAmount: pQuote.buyAmount,
+    spender: pQuote.spender,
+    expiresAt: pQuote.expiresAt,
+    tag: ATTRIBUTION_TAG,
+    approvalTx: pApprovalTx,
+    swapTx: { to: pSwap.to, data: pSwap.data, value: String(pSwap.value ?? '0') },
+    publishedAt: new Date().toISOString(),
+  };
+  const payloadPath = join(root, 'docs', 'swap-payload.json');
+  writeFileSync(payloadPath, JSON.stringify(payload, null, 2) + '\n');
+  record({
+    type: 'swap_payload_prepared', rfqId: pRfqId,
+    amountUsdt: Number(formatUnits(pTakerPays, USDT.decimals)),
+    spender: pQuote.spender, approvalsPrinted: pApprovalTx ? 1 : 0, via: 'publish',
+  });
+  try {
+    execFileSync('git', ['add', 'docs/swap-payload.json'], { cwd: root, stdio: 'inherit' });
+    execFileSync('git', ['commit', '-m', `Publish swap payload for rfq ${pRfqId} (expires ${pQuote.expiresAt})`], { cwd: root, stdio: 'inherit' });
+    execFileSync('git', ['push', 'origin', 'main'], { cwd: root, stdio: 'inherit' });
+    console.log('Payload pushed. It is readable at:');
+    console.log('  https://raw.githubusercontent.com/PandiChang/corridorpay-celo/main/docs/swap-payload.json');
+  } catch (e) {
+    console.log(`Payload written to ${payloadPath} but git publish failed (${e.message}).`);
+    console.log('Publish manually: git add docs/swap-payload.json && git commit -m publish && git push');
+  }
+  console.log(`\nSigner steps (signing page, step 4 管线通道): 1) tap「载入管线报价」 2) check amounts 3) tap「确认兑换」and confirm in the wallet.`);
+  console.log(`Quote expires at ${pQuote.expiresAt} (${Math.round(pMsLeft / 1000)}s from publish) — the swap must be broadcast before then.`);
+  console.log(`After the signer broadcasts, run: node scripts/swap-textile.mjs --verify <txHash> --rfq ${pRfqId}`);
+  process.exit(0);
+}
 
 // --- firm quote -------------------------------------------------------------
 const proofPath = argOf('proof', null);

@@ -55,11 +55,47 @@ localStorage 里复刻（已备付 ∪ 已广播、按 rfqId 去重、付款按�
   HTTP 200（50,943 字节），无钱包环境下初始状态即「还没连接钱包」，
   达标文案、池码、tag 均在页面内。
 
+## 第 4 步备用通道：管线通道（2026-12-07 13:1x 实测后新增）
+
+**为什么需要**：号主在欧易浏览器点「获取报价」报 `Load failed`。管线实测
+定性：Textile API **完全没有 CORS**——预检 OPTIONS 返回 404、POST 响应无
+`Access-Control-Allow-Origin` 头，任何浏览器都直连不了（不是号主网络的
+问题）。另外两条协议事实（官方文档 + 一次性钱包实测）：
+
+- keyless 正式报价的 TakerControl 证明 `issuedAt` 必须在服务器时钟 **±60 秒**
+  内、nonce 单次使用——人工中转签名必然过期，此路不通；
+- API 会查 taker 链上余额（proof of funds），替身钱包拿不到真报价。
+
+**通道设计**：带 API key 的调用免 TakerControl 证明（key 为命名 taker 背书，
+官方文档口径）。管线在服务器侧取报价并发布 payload，页面只负责签名广播：
+
+1. 管线：`TEXTILE_API_KEY=tx_live_… node scripts/swap-textile.mjs --publish --amount 1.00`
+   ——预览→政策预检→正式报价→政策闸→报价全文（含 claimToken）存本地
+   `ledger/quote-<rfqId>.json`（**不进公开仓**）→allowance 感知备授权→
+   swap 追加 tag→写 `docs/swap-payload.json`（只有公开安全字段）→git 推送。
+   报价剩余有效期 <45 秒时拒绝发布（打印实测 TTL）。
+2. 号主：签名页第 4 步「管线通道」点「载入管线报价」→页面从
+   raw.githubusercontent.com（带 CORS `*`）取 payload，逐项复核
+   （taker/链/swap 目标==spender/takerPays≤本单金额/tag/剩余 ≥40 秒）→
+   核对金额点「确认兑换」→（如需）先授权再 swap，均在欧易里确认。
+3. 管线：号主广播后 `node scripts/swap-textile.mjs --verify <txHash> --rfq <rfqId>`
+   回查收据并向 Textile submitFill + 查成交状态。
+
+**连带修复**：第 5 步政策闸原本靠浏览器实时预览折 USD₮ 等值，预览同样被
+CORS 挡死会 fail-closed 误拒；已改为预览失败时用第 4 步**实际成交报价**的
+等值兜底（页面 state.swapUsdtEquivalent，直连/管线两通道成交时都记），
+两者皆无仍拒绝。
+
+**前置条件（未完成）**：Textile live API key 尚未申请。自助流程（官方文档）：
+打开 app.textilecredit.com/s/api-keys → 任意钱包登录 → 确认邮箱（公司名/
+工作邮箱/国家三项表单）→ 创建 Live key。注意：受限司法辖区可能转人工审核；
+key 只存管线环境变量 TEXTILE_API_KEY，绝不进仓库/聊天。
+
 ## 已知风险（执行时注意）
 
-1. **Textile API 浏览器跨域未实测**：第 4 步从浏览器直调
-   `api.textilecredit.com/v2`，若对方没开 CORS，询价会失败并显示人话原因；
-   兜底走原脚本流程（主会话备 payload、号主签）。
+1. **Textile API 浏览器跨域已实测不可用**：第 4 步直连通道（获取报价按钮）
+   在任何浏览器都会失败，第 5 步的实时预览同理（已加成交等值兜底）；
+   正式执行走上面的管线通道。直连代码保留，待 Textile 哪天开 CORS 再启用。
 2. **ethers CDN 需联网**：加载失败页面会明示并拦住连接按钮，不会假装能用。
 3. **报价 120 秒安全线**：正式报价若剩余有效期 <120 秒，页面按脚本口径
    直接作废让重拉（不花钱），这是有意保留的安全线，不是 bug。

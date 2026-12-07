@@ -90,7 +90,7 @@
 
 <div class="card" id="step3">
   <h2>第 3 步 · 签控制证明（不花钱）</h2>
-  <p>签一个链下证明（TakerControl），向兑换服务证明这个钱包是活的真人钱包。只是签一条消息：不花手续费、不授权任何额度、不动钱。签名约 60 秒内有效，第 4 步如果发现过期会自动请你再签一次。</p>
+  <p>签一个链下证明（TakerControl），向兑换服务证明这个钱包是活的真人钱包。只是签一条消息：不花手续费、不授权任何额度、不动钱。签名约 60 秒内有效，第 4 步如果发现过期会自动请你再签一次。<b>注意：走下面第 4 步的「管线通道」时不需要这一步，可以跳过。</b></p>
   <button class="btn" id="btn-proof" disabled>签名证明</button>
   <div class="status" id="step3-status"></div>
 </div>
@@ -98,13 +98,24 @@
 <div class="card" id="step4">
   <h2>第 4 步 · 兑换 USD₮ → wCOP</h2>
   <p>先向 Textile 询一个正式报价（询价最长约 70 秒，请别关页面）。报价出来后会大字显示「付多少、收多少、还剩多少秒」，确认无误再点「确认兑换」签名。兑换带比赛 attribution tag（celo_3ad97156523a），这笔是赛道核心要求。</p>
-  <button class="btn" id="btn-quote" disabled>获取报价</button>
+  <p><b>通道说明（2026-12-07 实测）：</b>Textile 接口不允许浏览器直接调用（跨域限制），上面这个「获取报价」按钮在钱包浏览器里会报 Load failed——不是你的问题。改走下面的<b>管线通道</b>：管线在服务器侧把报价取好发到本页，你只需要核对金额、点确认兑换、在钱包里确认签名。</p>
+  <button class="btn" id="btn-quote" disabled>获取报价（直连通道，当前不可用）</button>
   <div class="status" id="step4-status"></div>
   <div class="quotebox hidden" id="quote-panel">
     <div class="row">付出：<b id="quote-pay">…</b></div>
     <div class="row">收到：<b id="quote-get">…</b></div>
     <div class="row">报价剩余时间：<span class="countdown" id="quote-countdown">…</span></div>
     <button class="btn" id="btn-swap">确认兑换（签名）</button>
+  </div>
+  <h3>管线通道（备用，走这个）</h3>
+  <p>管线喊你「报价备好了」之后，点下面按钮载入报价，核对付出/收到无误，在倒计时结束前点「确认兑换」并在欧易里确认。其余（向 Textile 回报成交）由管线补办，你不用管。</p>
+  <button class="btn" id="btn-load-payload" disabled>载入管线报价</button>
+  <div class="status" id="step4b-status"></div>
+  <div class="quotebox hidden" id="payload-panel">
+    <div class="row">付出：<b id="payload-pay">…</b></div>
+    <div class="row">收到：<b id="payload-get">…</b></div>
+    <div class="row">报价剩余时间：<span class="countdown" id="payload-countdown">…</span></div>
+    <button class="btn" id="btn-payload-swap">确认兑换（签名）</button>
   </div>
   <div class="status" id="step4-result"></div>
 </div>
@@ -150,6 +161,11 @@ const ATTRIBUTION_TAG = 'celo_3ad97156523a';
 const IDENTITY_REGISTRY = '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432';
 const TEXTILE_REACTOR = '0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3';
 const TEXTILE_API = 'https://api.textilecredit.com/v2';
+// 管线通道报价文件：管线用 scripts/swap-textile.mjs --publish 发布到本仓
+// docs/swap-payload.json，本页从 raw.githubusercontent.com 取（该域名带
+// Access-Control-Allow-Origin: *，钱包浏览器能读；Textile API 本身不带
+// CORS，浏览器永远直连不了，实测预检 404、无 ACAO 头）。
+const PAYLOAD_URL = 'https://raw.githubusercontent.com/PandiChang/corridorpay-celo/main/docs/swap-payload.json';
 const USDT = { symbol: 'USD₮', address: '0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e', decimals: 6 };
 const WCOP = { symbol: 'wCOP', address: '0x8a1D45e102e886510e891d2Ec656a708991e2D76', decimals: 18 };
 const RECIPIENT_ADDRESS = '0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972'; // Celo Community Fund
@@ -167,7 +183,7 @@ let state = {
   preapproveTx: null, preapproveAmount: null,
   proof: null,               // { nonce, issuedAt, signature }
   firm: null,                // { resp, previewRate, amountStr } resp=Textile 原始返回
-  swapTx: null, fillStatus: null,
+  swapTx: null, fillStatus: null, swapUsdtEquivalent: null,
   payoutTx: null,
   ledger: [],                // 同 src/ledger.mjs 语义的本页台账条目
 };
@@ -462,7 +478,7 @@ function humanError(e) {
   const msg = techInfo(e);
   if (/ACTION_REJECTED|user rejected|User denied|denied/i.test(msg) || (e && e.code === 'ACTION_REJECTED')) return '你在钱包里点了取消，这一步没花钱，可以重新点按钮再来。';
   if (/insufficient funds/i.test(msg)) return '钱包里 CELO 不够付手续费，先去第 0 步把水龙头领了。';
-  if (/Failed to fetch|NetworkError|network|timeout|Timeout/i.test(msg)) return '网络没通或接口超时，这一步没花钱，检查网络后重试。';
+  if (/Failed to fetch|Load failed|NetworkError|network|timeout|Timeout/i.test(msg)) return '网络没通或接口超时，这一步没花钱，检查网络后重试。';
   if (/CORS/i.test(msg)) return '接口被浏览器拦了（跨域），把本页截图发给管线处理。';
   return '出错了，这一步没有完成。把下面这行技术信息截图发给管线。';
 }
@@ -474,6 +490,7 @@ function renderSteps() {
   $('btn-preapprove').disabled = !(walletOk && state.registerTx);
   $('btn-proof').disabled = !(walletOk && state.preapproveTx);
   $('btn-quote').disabled = !(walletOk && state.proof);
+  $('btn-load-payload').disabled = !(walletOk && state.preapproveTx && !state.swapTx);
   $('btn-payout').disabled = !(walletOk && state.swapTx);
   const sw = $('btn-swap');
   if (sw) sw.disabled = !(walletOk && state.firm && !state.swapTx);
@@ -784,6 +801,7 @@ async function doSwapSend() {
     setStatus('step4-status', '请在欧易里确认兑换交易（赶在倒计时结束前）…');
     const { tx } = await sendAndWait(swap.to, swap.data, BigInt(swap.value ?? '0'), 'step4-status', '兑换交易');
     state.swapTx = tx.hash;
+    state.swapUsdtEquivalent = Number(ethers.formatUnits(takerPays, USDT.decimals));
     const actualUsdt = Number(ethers.formatUnits(takerPays, USDT.decimals));
     record({ type: 'swap_broadcast', txHash: tx.hash, rfqId, amountUsdt: actualUsdt });
     // 向 Textile 回报成交 + 查状态（失败不影响链上成交，同脚本）
@@ -805,6 +823,114 @@ async function doSwapSend() {
   } finally { renderSteps(); }
 }
 
+/* ---------- 第 4 步备用：管线通道（管线服务器侧取报价，本页只负责签名广播） ----------
+   Textile API 不提供 CORS（实测预检 404、响应无 ACAO 头），任何浏览器都直连
+   不了。管线用 scripts/swap-textile.mjs --publish 在服务器侧取正式报价，把
+   校验过的交易 payload 发布到本仓 docs/swap-payload.json；本页取回后逐项
+   复核（taker/链/spender/金额/tag/有效期）才给签。claim token 不进公开文件，
+   成交回报（submitFill）由管线用 --verify 补办。 */
+let payloadQuote = null;
+let payloadTimer = null;
+function startPayloadCountdown() {
+  if (payloadTimer) clearInterval(payloadTimer);
+  const tick = () => {
+    const el = $('payload-countdown');
+    if (!payloadQuote || state.swapTx) { el.textContent = '…'; return; }
+    const left = Math.round((Date.parse(payloadQuote.expiresAt) - Date.now()) / 1000);
+    el.textContent = left > 0 ? left + ' 秒' : '已过期';
+    const b = $('btn-payload-swap');
+    if (left <= 0) {
+      b.disabled = true;
+      setStatus('step4b-status', '<span class="warn">报价已过期，一分钱没花。等管线重新发一份，再点「载入管线报价」。</span>');
+      payloadQuote = null;
+      $('payload-panel').classList.add('hidden');
+      if (payloadTimer) clearInterval(payloadTimer);
+    } else {
+      b.disabled = !walletOk;
+    }
+  };
+  tick();
+  payloadTimer = setInterval(tick, 500);
+}
+async function onLoadPayload() {
+  const btn = $('btn-load-payload'); btn.disabled = true;
+  $('payload-panel').classList.add('hidden');
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    setStatus('step4b-status', '正在载入管线报价…');
+    const res = await fetch(PAYLOAD_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('管线报价还没发布，等管线喊你「报价备好了」再点这个按钮');
+    const p = await res.json();
+    if (p.version !== 1 || !p.swapTx || !p.rfqId) throw new Error('报价文件格式不对，已拒绝');
+    if (String(p.taker).toLowerCase() !== ACTIVITY_WALLET.toLowerCase()) throw new Error('这份报价不是给本钱包的，已拒绝');
+    if (Number(p.chainId) !== CHAIN_ID) throw new Error('报价的链不对，已拒绝');
+    if (String(p.swapTx.to).toLowerCase() !== String(p.spender).toLowerCase()) throw new Error('兑换目标地址和报价里的 spender 对不上，已拒绝（防被骗签）');
+    if (BigInt(p.takerPays) > ethers.parseUnits(String(p.amountStr), USDT.decimals)) throw new Error('报价要扣的钱比本单金额还多，已拒绝。一分钱没花。');
+    if (p.tag !== ATTRIBUTION_TAG) throw new Error('报价里没有比赛 tag，已拒绝');
+    const left = Date.parse(p.expiresAt) - Date.now();
+    if (!Number.isFinite(left) || left < 40000) throw new Error('这份报价已过期或只剩不到 40 秒，等管线重新发一份再点载入。一分钱没花。');
+    payloadQuote = p;
+    $('payload-pay').textContent = ethers.formatUnits(BigInt(p.takerPays), USDT.decimals) + ' USD₮';
+    $('payload-get').textContent = '≈ ' + ethers.formatUnits(BigInt(p.buyAmount), WCOP.decimals) + ' wCOP';
+    $('payload-panel').classList.remove('hidden');
+    setStatus('step4b-status', '<span class="ok">报价载入成功！</span>核对付出/收到，在倒计时结束前点「确认兑换」。');
+    startPayloadCountdown();
+  } catch (e) {
+    setStatus('step4b-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+async function onPayloadSwap() {
+  const btn = $('btn-payload-swap'); btn.disabled = true;
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    const p = payloadQuote;
+    if (!p) throw new Error('还没载入报价，先点「载入管线报价」');
+    if (Date.now() > Date.parse(p.expiresAt)) throw new Error('报价已过期，等管线重新发一份。一分钱没花。');
+    const takerPays = BigInt(p.takerPays);
+    // allowance 感知（同直连通道）：够就不授权；非零不足先归零再授权
+    const usdt = erc20Read(USDT.address);
+    const allowance = await usdt.allowance(ACTIVITY_WALLET, p.spender);
+    if (allowance < takerPays) {
+      if (allowance > 0n) {
+        setStatus('step4b-status', '先归零旧授权（USD₮ 规则），请确认…');
+        const zeroData = ERC20_IFACE().encodeFunctionData('approve', [p.spender, 0n]);
+        await sendAndWait(USDT.address, zeroData, 0n, 'step4b-status', '授权归零');
+      }
+      let apTo = USDT.address;
+      let apData;
+      if (p.approvalTx) {
+        const ap = prepareApprovalTx({ transactions: { approval: p.approvalTx }, quote: { spender: p.spender, takerPays: p.takerPays } }, USDT.address);
+        apTo = ap.to; apData = ap.data;
+      } else {
+        apData = ERC20_IFACE().encodeFunctionData('approve', [p.spender, takerPays]);
+      }
+      setStatus('step4b-status', '请确认这笔兑换专属授权…');
+      await sendAndWait(apTo, apData, 0n, 'step4b-status', '兑换授权');
+      if (Date.now() > Date.parse(p.expiresAt)) throw new Error('授权已上链，但报价在此期间过期了，兑换没有发出。等管线重新发一份报价再载入。');
+    }
+    // payload 一备好就按已占用记账（同脚本，日限额防绕）
+    record({
+      type: 'swap_payload_prepared', rfqId: p.rfqId,
+      amountUsdt: Number(ethers.formatUnits(takerPays, USDT.decimals)),
+      spender: p.spender, via: 'pipeline-payload',
+    });
+    setStatus('step4b-status', '请在欧易里确认兑换交易（赶在倒计时结束前）…');
+    const { tx } = await sendAndWait(p.swapTx.to, p.swapTx.data, BigInt(p.swapTx.value ?? '0'), 'step4b-status', '兑换交易');
+    state.swapTx = tx.hash;
+    state.swapUsdtEquivalent = Number(ethers.formatUnits(takerPays, USDT.decimals));
+    state.fillStatus = '待管线补报（把交易编号截图发管线）';
+    record({ type: 'swap_broadcast', txHash: tx.hash, rfqId: p.rfqId, amountUsdt: state.swapUsdtEquivalent });
+    save();
+    setStatus('step4b-status', '<span class="ok">兑换成功！</span>接着做第 5 步付款。');
+    $('payload-panel').classList.add('hidden');
+    payloadQuote = null;
+    renderSteps();
+    refreshBalances();
+  } catch (e) {
+    setStatus('step4b-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+
 /* ---------- 第 5 步：付款（scripts/pay-recipient.mjs，默认付全部 wCOP 余额） ---------- */
 async function doPayout() {
   const btn = $('btn-payout'); btn.disabled = true;
@@ -817,12 +943,15 @@ async function doPayout() {
       return;
     }
     const amount = balance;
-    // 折 USD₮ 等值过闸（实时预览；算不出就按 0 处理，闸会拒绝——fail closed，同脚本）
+    // 折 USD₮ 等值过闸（实时预览优先；预览接口在浏览器里调不通时，用第 4 步
+    // 实际成交报价的等值兜底——那是真金白银执行过的汇率；两者都无则按 0
+    // 处理，闸会拒绝——fail closed，同脚本）
     let usdtEquivalent = 0;
     try {
       const pv = await previewQuote({ sellToken: WCOP.address, buyToken: USDT.address, sellAmount: amount });
       if (pv?.status === 'preview') usdtEquivalent = Number(pv.buyAmount) / 10 ** USDT.decimals;
-    } catch (e) { /* 等值保持 0，闸会拒绝 */ }
+    } catch (e) { /* 预览失败，下面用成交报价等值兜底 */ }
+    if (!(usdtEquivalent > 0) && state.swapUsdtEquivalent > 0) usdtEquivalent = state.swapUsdtEquivalent;
     const gate = evaluatePayout(
       { corridor: 'wCOP', amountLocal: Number(ethers.formatUnits(amount, WCOP.decimals)), usdtEquivalent, recipient: RECIPIENT_ADDRESS },
       { spentTodayUsdt: spentTodayUsdt() }, makePolicy());
@@ -858,6 +987,8 @@ $('btn-preapprove').addEventListener('click', doPreapprove);
 $('btn-proof').addEventListener('click', onSignProof);
 $('btn-quote').addEventListener('click', doGetQuote);
 $('btn-swap').addEventListener('click', doSwapSend);
+$('btn-load-payload').addEventListener('click', onLoadPayload);
+$('btn-payload-swap').addEventListener('click', onPayloadSwap);
 $('btn-payout').addEventListener('click', doPayout);
 $('inp-amount').value = state.amountStr || DEFAULT_AMOUNT_USDT;
 $('inp-amount').addEventListener('change', () => {
