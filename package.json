@@ -1,0 +1,17 @@
+{
+  "name": "corridorpay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CorridorPay — a corridor-policy remittance agent on Celo mainnet: policy gate -> Textile FX conversion -> local-currency payout to an external recipient.",
+  "scripts": {
+    "demo": "node src/run-remittance.mjs --dry-run",
+    "test": "node --test test/attribution.test.mjs test/policy.test.mjs",
+    "register": "node scripts/register-identity.mjs",
+    "swap": "node scripts/swap-textile.mjs",
+    "pay": "node scripts/pay-recipient.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.41.0"
+  }
+}

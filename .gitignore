@@ -1,0 +1,4 @@
+node_modules/
+.env
+ledger/quote-*.json
+*.key
