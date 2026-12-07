@@ -1,0 +1,5 @@
+{"ts":"2026-12-07T04:27:33.827Z","type":"balance_check","celo":"0","usdt":"0"}
+{"ts":"2026-12-07T04:27:40.392Z","type":"preview","corridor":"wCOP","sellAmount":"100000","buyAmount":"354455824638652244663"}
+{"ts":"2026-12-07T04:27:40.393Z","type":"policy_verdict","corridor":"wCOP","amountUsdt":0.1,"recipient":"0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972","decision":"allow","reasons":["all corridor policy checks passed"]}
+{"ts":"2026-12-07T04:27:45.955Z","type":"payload_prepared","step":"register_identity","to":"0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"}
+{"ts":"2026-12-07T04:27:49.690Z","type":"taker_proof_requested","nonce":"0xaec9e128cdceb6741c651cd0b39ff37f2aef4bfd9e2332e56dd933f8a1cfcc4e","issuedAt":1796617669690}
