@@ -77,3 +77,15 @@
 - 第 0 轮：见上（开工拦截，非质量问题）。
 - 第一遍（第 1 轮建造自查，2026-12-07 12:3x）：完整性/格式/明显缺陷——单测首跑发现 3 处并已当场修复：①ERC-8021 标记常量少写一组 8021（28 字符→32 字符/16 字节）；②测试里 SDK 向量期望值多写一组 8021（以 ERC-8021 规范布局 [code][len][schema][marker:16B] 复核后改测试，实现无误）；③package.json 的 test 目录通配在本机 Node 下跑偏，改为显式文件列表。修后 13/13 通过；三脚本 payload 路径实跑（register calldata 末尾后缀人工解码 = celo_3ad97156523a + len 0x11 + schema 0x00 + marker ✓；pay 在余额 0 时正确拒绝 exit 2）；实况 dry-run 全流程跑通（balances/preview/policy ALLOW/台账落盘）。
 - 第二遍（换角度，子代理评委视角审查中）：重点查政策绕过路径、多做市商 bundle 时 tag 追加、decimals 量纲、README 宣称与代码一致性；结论回来后逐条修并记于此。
+- 第二遍结论与逐条修复（2026-12-07 12:31–12:45，子代理只读审查 + 本会话修复）：子代理通读全部源码并对照 attribution-tags/Textile/docs.celo.org/ERC-8004 原文，实跑测试与 demo。共 8 条（高 2 / 中 5 / 完整性 1）+ 低危若干：
+  - 【高·已修】报价 60 秒 TTL 与「先 approve 后 swap」人工签名顺序冲突（官方走法是提前 approve）：新增 `swap-textile.mjs --preapprove`（报价前先授权 Reactor）；报价流程改 allowance 感知（额度够只打印 swap）；打印前校验剩余有效期 <120 秒直接拒；README 签名清单同步改版（预授权升为第 2 步）。
+  - 【高·已修】日限额记账靠自愿跑 --verify 可绕：台账在 payload 打印时即记 swap_payload_prepared 占位支出，spentTodayUsdt 按 rfqId 去重统计「已广播 ∪ 已备付」，付款腿广播亦计入；--verify 金额改取报价文件的真实 takerPays。
+  - 【中·已修】firmRate=0 时滑点检查被跳过（fail-open）：policy 改 fail-closed；顺修过期 NaN 静默失效、滑点 bps 向上取整；+3 条单测。
+  - 【中·已修】付款腿政策复检是假动作 + 领奖钱包不在自付黑名单：新增专用 evaluatePayout（实时 preview 折算 USD₮ 等值过限额）；自付黑名单把活动钱包+领奖钱包写死在 policy 代码（HARD_OWN_WALLETS）；+2 条单测。
+  - 【中·已修】对 API 返回 payload 零校验：prepareApprovalTx 解码断言 (token, spender, 金额=takerPays)，prepareSwapTx 断言 to==quote.spender，不符拒绝打印；TEXTILE_REACTOR 用作参照提示。
+  - 【中·已修】USD₮ approve(0) 重置规则：先读 allowance，非零且不足先打印 approve(0) 再 approve(takerPays)，足够则不打印授权。
+  - 【中·已修】Attribution 后缀合并语义：appendSuffix 改为解析并合并已有 Schema 0 后缀的 codes（官方 SDK 行为），toDataSuffix 支持多 code；+1 条合并单测。
+  - 【完整性·属实未解】仓库未推 GitHub、三笔链上证据全空——当前最大风险，非代码问题：推仓由主会话浏览器建仓（gh CLI 未登录）；链上动作等号主签名批次；README 的 pending 标注属实。
+  - 【低危·已顺手修】takerPays>sellAmount 断言；两脚本走廊名守卫；金额拒绝指数记法；README 三处与代码对齐；付款标签随自定义地址变化。未改：agent.json 的 image/registrations（可选；registrations 注册后回填）。
+  - 修复后复验：npm test 19/19 全过；demo 实时跑通；--preapprove 冒烟通过（calldata=approve(Reactor, 0.10 USD₮)）；空余额/未知走廊守卫按预期退出。本地提交 d6850e3。
+- **复检状态：两遍完成，第二遍发现已逐条修完并复验，代码层面到改无可改；剩余风险全在链下执行（推仓 + 号主签名批次 + 0.10 USD₮ 下 firm quote 是否成交），已如实列明。**
