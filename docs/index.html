@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CorridorPay 签名页 · Celo 主网</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f6f3; color: #1c2420; padding: 14px; line-height: 1.55; }
+  h1 { font-size: 21px; margin-bottom: 4px; }
+  .sub { color: #5a6a60; font-size: 13px; margin-bottom: 12px; }
+  .card { background: #fff; border: 1px solid #dde5dc; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 17px; margin-bottom: 6px; }
+  .card p { font-size: 14px; color: #3c4a41; margin-bottom: 8px; }
+  .btn { display: block; width: 100%; padding: 13px; font-size: 16px; font-weight: 600; border: none; border-radius: 10px; background: #2e7d32; color: #fff; cursor: pointer; margin: 8px 0; text-align: center; text-decoration: none; }
+  .btn:disabled { background: #b9c4ba; color: #eef2ee; cursor: not-allowed; }
+  .btn.secondary { background: #47624e; }
+  .btn.link { background: #1565c0; }
+  .btn.small { width: auto; display: inline-block; padding: 7px 14px; font-size: 14px; margin: 4px 4px 4px 0; }
+  .status { font-size: 14px; margin-top: 8px; white-space: pre-wrap; word-break: break-word; }
+  .ok { color: #2e7d32; font-weight: 600; }
+  .warn { color: #c62828; font-weight: 600; }
+  .dim { color: #71806f; font-size: 13px; }
+  .tech { color: #93a295; font-size: 11px; word-break: break-all; white-space: pre-wrap; }
+  .code { font-family: ui-monospace, Menlo, monospace; background: #eef3ee; border-radius: 6px; padding: 2px 7px; font-size: 15px; letter-spacing: 1px; }
+  .bigcode { font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 700; letter-spacing: 2px; background: #fff8e1; border: 1px dashed #d9a400; border-radius: 8px; padding: 8px 12px; display: inline-block; margin: 4px 0; }
+  .addr { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  .bal { font-size: 16px; margin: 3px 0; }
+  .bal b { font-size: 19px; }
+  .countdown { font-size: 30px; font-weight: 800; color: #c62828; }
+  .quotebox { background: #f1f8e9; border: 1px solid #aed581; border-radius: 10px; padding: 12px; margin-top: 8px; }
+  .quotebox .row { font-size: 16px; margin: 3px 0; }
+  .quotebox .row b { font-size: 19px; }
+  input[type="text"] { width: 110px; padding: 9px; font-size: 17px; border: 1px solid #b9c4ba; border-radius: 8px; text-align: center; }
+  .done-badge { display: inline-block; background: #2e7d32; color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 13px; margin-left: 6px; }
+  a.tx { color: #1565c0; word-break: break-all; font-size: 13px; }
+  #wallet-warning { display: none; background: #ffebee; border: 1px solid #ef9a9a; border-radius: 10px; padding: 10px; margin-top: 8px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<h1>CorridorPay 签名页</h1>
+<p class="sub">Celo 比赛 Track 1 作品 · 全部动作只用<b>活动钱包</b>在 Celo 主网上完成。<br>
+活动钱包地址：<span class="addr">0x111111cab58e134a2e3ecd8d3fb72488cf01fefa</span><br>
+⚠️ 领奖钱包不要连、不要签，只用上面这个活动钱包。</p>
+
+<div class="card" id="wallet-card">
+  <h2>先连接钱包</h2>
+  <p>点下面按钮，在欧易钱包里确认连接。连上后页面会核对：地址必须是活动钱包、网络必须是 Celo 主网（42220），不对会红字警告并拦住后面所有步骤。</p>
+  <button class="btn" id="btn-connect">连接钱包</button>
+  <div class="status" id="wallet-status">还没连接钱包。</div>
+  <div id="wallet-warning"></div>
+</div>
+
+<div class="card" id="step0">
+  <h2>第 0 步 · 领水龙头（免费）</h2>
+  <p>打开下面两个领取页（会在钱包浏览器里打开，领完按返回回到本页，进度不会丢）：先在领取页里连接同一个活动钱包，再输入池码领取。</p>
+  <p>CELO 池（付手续费的油钱）：<br><span class="bigcode">PM2M4C</span>
+    <button class="btn small secondary" data-copy="PM2M4C">复制池码</button><br>
+    <a class="btn link" href="https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585" target="_blank" rel="noopener">打开 CELO 领取页</a></p>
+  <p>USD₮ 池（兑换用的本金）：<br><span class="bigcode">QXO4ND</span>
+    <button class="btn small secondary" data-copy="QXO4ND">复制池码</button><br>
+    <a class="btn link" href="https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654" target="_blank" rel="noopener">打开 USD₮ 领取页</a></p>
+  <p><b>USD₮ 可以重复领取，目标 ≥ 1.10</b>（兑换的正式报价最低要 $1，所以要先攒够）。CELO 领到大于 0 就够付手续费。</p>
+  <div class="bal">当前 CELO 余额：<b id="bal-celo">…</b></div>
+  <div class="bal">当前 USD₮ 余额：<b id="bal-usdt">…</b></div>
+  <button class="btn small secondary" id="btn-refresh-bal">刷新余额</button>
+  <div class="status" id="step0-status"></div>
+</div>
+
+<div class="card" id="step1">
+  <h2>第 1 步 · 注册 agent 身份（ERC-8004）</h2>
+  <p>把 CorridorPay 的身份登记到链上。只花一点点 CELO 手续费（几分钱），不花 USD₮。签完页面会自动回查并显示 agent 编号。</p>
+  <button class="btn" id="btn-register" disabled>注册身份</button>
+  <div class="status" id="step1-status"></div>
+  <div class="status" id="step1-result"></div>
+</div>
+
+<div class="card" id="step2">
+  <h2>第 2 步 · 预授权 USD₮</h2>
+  <p>先授权兑换合约（Textile LimitOrderReactor）可以花下面这个金额的 USD₮，必须赶在第 4 步询价之前做好（报价只活几分钟，来不及现授权）。只是一笔授权，不直接扣钱。</p>
+  <p>本单金额：<input type="text" id="inp-amount" value="1.00" inputmode="decimal"> USD₮
+  <span class="dim">（默认 1.00；第 0 步要先领够 ≥1.10 才够用）</span></p>
+  <button class="btn" id="btn-preapprove" disabled>预授权</button>
+  <div class="status" id="step2-status"></div>
+  <div class="status" id="step2-result"></div>
+</div>
+
+<div class="card" id="step3">
+  <h2>第 3 步 · 签控制证明（不花钱）</h2>
+  <p>签一个链下证明（TakerControl），向兑换服务证明这个钱包是活的真人钱包。只是签一条消息：不花手续费、不授权任何额度、不动钱。签名约 60 秒内有效，第 4 步如果发现过期会自动请你再签一次。</p>
+  <button class="btn" id="btn-proof" disabled>签名证明</button>
+  <div class="status" id="step3-status"></div>
+</div>
+
+<div class="card" id="step4">
+  <h2>第 4 步 · 兑换 USD₮ → wCOP</h2>
+  <p>先向 Textile 询一个正式报价（询价最长约 70 秒，请别关页面）。报价出来后会大字显示「付多少、收多少、还剩多少秒」，确认无误再点「确认兑换」签名。兑换带比赛 attribution tag（celo_3ad97156523a），这笔是赛道核心要求。</p>
+  <button class="btn" id="btn-quote" disabled>获取报价</button>
+  <div class="status" id="step4-status"></div>
+  <div class="quotebox hidden" id="quote-panel">
+    <div class="row">付出：<b id="quote-pay">…</b></div>
+    <div class="row">收到：<b id="quote-get">…</b></div>
+    <div class="row">报价剩余时间：<span class="countdown" id="quote-countdown">…</span></div>
+    <button class="btn" id="btn-swap">确认兑换（签名）</button>
+  </div>
+  <div class="status" id="step4-result"></div>
+</div>
+
+<div class="card" id="step5">
+  <h2>第 5 步 · 把 wCOP 付给 Celo Community Fund</h2>
+  <p>把第 4 步换到的 wCOP 全部付给团队外的收款人——Celo Community Fund（Celo 治理合约，链上公开可查）：<br>
+  <span class="addr">0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972</span><br>
+  付款前页面会再过一遍走廊政策闸（限额、白名单），过不了不会让你签。</p>
+  <div class="bal">当前 wCOP 余额：<b id="bal-wcop">…</b></div>
+  <button class="btn" id="btn-payout" disabled>付款给 Community Fund</button>
+  <div class="status" id="step5-status"></div>
+  <div class="status" id="step5-result"></div>
+</div>
+
+<div class="card">
+  <h2>全部完成后</h2>
+  <p>把本页从上到下截个图发给管线就行，管线会按每步的交易编号回查上链证据、回填提交材料。</p>
+  <p class="dim">本页进度只存在这台手机的浏览器里（localStorage），刷新不会丢；换手机/清缓存会丢，但链上的交易不会受影响。<br>
+  <button class="btn small secondary" id="btn-reset">清除本页进度记录（不影响链上）</button></p>
+</div>
+
+<script type="application/json" id="agent-json">{"active":true,"description":"A corridor-policy remittance agent on Celo mainnet. It takes a remittance order, checks it against corridor policy (allowed corridors, single/daily caps, recipient allowlist, slippage cap), converts USDt to the corridor's local stablecoin over Textile FX, and pays the local currency out to an external recipient. Every transaction carries the Loops House ERC-8021 attribution tag, and every step is written to a public audit ledger.","name":"CorridorPay","services":[{"endpoint":"https://github.com/PandiChang/corridorpay-celo","name":"web"},{"endpoint":"eip155:42220:0x111111cab58e134a2e3ecd8d3fb72488cf01fefa","name":"wallet"}],"supportedTrust":["reputation"],"type":"https://eips.ethereum.org/EIPS/eip-8004#registration-v1","x402Support":false}</script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   CorridorPay 签名页 — 逻辑从仓库 scripts/ 与 src/ 逐项移植，业务规则未改：
+   config 常量同 src/config.mjs；后缀编码同 src/attribution.mjs；
+   政策闸同 src/policy.mjs（判定条件与阈值一致，提示语译成中文）；
+   Textile 流程同 src/textile.mjs + scripts/swap-textile.mjs；
+   注册/付款 payload 同 scripts/register-identity.mjs / pay-recipient.mjs。
+   本页不保存任何私钥，全部签名都由欧易钱包完成。
+   ===================================================================== */
+
+// ---------- src/config.mjs ----------
+const CHAIN_ID = 42220; // Celo mainnet
+const RPC_URL = 'https://forno.celo.org';
+const CELOSCAN = 'https://celoscan.io';
+const ACTIVITY_WALLET = '0x111111cab58e134a2e3ecd8d3fb72488cf01fefa';
+const PAYOUT_WALLET = '0x00f66cb410890171a05a3afdf2ad1e8888888888';
+const ATTRIBUTION_TAG = 'celo_3ad97156523a';
+const IDENTITY_REGISTRY = '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432';
+const TEXTILE_REACTOR = '0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3';
+const TEXTILE_API = 'https://api.textilecredit.com/v2';
+const USDT = { symbol: 'USD₮', address: '0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e', decimals: 6 };
+const WCOP = { symbol: 'wCOP', address: '0x8a1D45e102e886510e891d2Ec656a708991e2D76', decimals: 18 };
+const RECIPIENT_ADDRESS = '0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972'; // Celo Community Fund
+// 本页默认兑换金额：脚本里是 config 项 SWAP_AMOUNT_USDT（默认 0.10）。
+// Textile 正式报价主网最低名义额 $1（见 README/RECHECK），号主已定先把
+// 水龙头领到 ≥1.10 再兑换，所以本页默认 1.00，可在第 2 步修改。
+const DEFAULT_AMOUNT_USDT = '1.00';
+const FAUCET_TARGET_USDT = '1.10';
+
+// ---------- 本页进度（localStorage，刷新不丢） ----------
+const LS_KEY = 'corridorpay-signing-v1';
+let state = {
+  amountStr: DEFAULT_AMOUNT_USDT,
+  registerTx: null, agentId: null,
+  preapproveTx: null, preapproveAmount: null,
+  proof: null,               // { nonce, issuedAt, signature }
+  firm: null,                // { resp, previewRate, amountStr } resp=Textile 原始返回
+  swapTx: null, fillStatus: null,
+  payoutTx: null,
+  ledger: [],                // 同 src/ledger.mjs 语义的本页台账条目
+};
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw) state = Object.assign(state, JSON.parse(raw));
+} catch (e) { /* 存储不可用时就用内存状态 */ }
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+function record(entry) { state.ledger.push(Object.assign({ ts: new Date().toISOString() }, entry)); save(); }
+
+// 同 src/ledger.mjs 的 spentTodayUsdt：已广播 ∪ 已备付，按 rfqId 去重，
+// 付款广播按 USD₮ 等值计入 —— 日限额不能靠不回查来绕过。
+function spentTodayUsdt() {
+  const day = new Date().toISOString().slice(0, 10);
+  const byRfq = new Map();
+  for (const e of state.ledger) {
+    if ((e.ts || '').slice(0, 10) !== day) continue;
+    if (e.type === 'swap_payload_prepared' && e.rfqId) {
+      if (!byRfq.has(e.rfqId)) byRfq.set(e.rfqId, e.amountUsdt ?? 0);
+    }
+    if (e.type === 'swap_broadcast') {
+      byRfq.set(e.rfqId ?? ('tx:' + e.txHash), e.amountUsdt ?? byRfq.get(e.rfqId) ?? 0);
+    }
+    if (e.type === 'payout_broadcast' && e.usdtEquivalent) {
+      byRfq.set('payout:' + e.txHash, e.usdtEquivalent);
+    }
+  }
+  return [...byRfq.values()].reduce((s, v) => s + v, 0);
+}
+
+// ---------- src/attribution.mjs（ERC-8021 Schema 0 后缀，浏览器版） ----------
+const ERC8021_MARKER = '80218021802180218021802180218021';
+function utf8ToHex(s) {
+  return [...new TextEncoder().encode(s)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function hexToUtf8(h) {
+  const bytes = new Uint8Array(h.match(/.{2}/g).map((x) => parseInt(x, 16)));
+  return new TextDecoder().decode(bytes);
+}
+function toDataSuffix(code) {
+  const codes = Array.isArray(code) ? code : [code];
+  if (codes.length === 0) throw new Error('attribution code 列表不能为空');
+  for (const c of codes) {
+    if (typeof c !== 'string' || c.length === 0) throw new Error('attribution code 必须是非空字符串');
+    if (!/^[a-z0-9_]+$/.test(c) || c.length > 32) throw new Error('attribution code 格式不对：' + c);
+  }
+  const joined = codes.join(',');
+  const codeHex = utf8ToHex(joined);
+  const lenHex = joined.length.toString(16).padStart(2, '0');
+  return '0x' + codeHex + lenHex + '00' + ERC8021_MARKER;
+}
+function parseSuffix(data) {
+  if (typeof data !== 'string' || !data.startsWith('0x')) return null;
+  const hex = data.slice(2).toLowerCase();
+  if (!hex.endsWith(ERC8021_MARKER)) return null;
+  const body = hex.slice(0, -ERC8021_MARKER.length);
+  if (body.length < 4) return null;
+  if (body.slice(-2) !== '00') return null;
+  const len = parseInt(body.slice(-4, -2), 16);
+  if (len === 0) return null;
+  const codeHex = body.slice(-4 - len * 2, -4);
+  if (codeHex.length !== len * 2) return null;
+  const codes = hexToUtf8(codeHex).split(',').filter(Boolean);
+  if (codes.length === 0) return null;
+  return { codes, suffixHexLength: len * 2 + 4 + ERC8021_MARKER.length };
+}
+function appendSuffix(data, code) {
+  const existing = parseSuffix(data);
+  if (!existing) return data + toDataSuffix(code).slice(2);
+  if (existing.codes.includes(code)) return data;
+  const base = data.slice(0, data.length - existing.suffixHexLength);
+  return base + toDataSuffix([...existing.codes, code]).slice(2);
+}
+
+// ---------- src/policy.mjs（政策闸：条件/阈值与原文一致，提示语中文） ----------
+const HARD_OWN_WALLETS = [ACTIVITY_WALLET, PAYOUT_WALLET].map((a) => a.toLowerCase());
+const DEFAULT_POLICY = {
+  allowedCorridors: ['cNGN', 'IDRX', 'wARS', 'wBRL', 'wMXN', 'wCOP'],
+  maxSingleUsdt: 25,
+  maxDailyUsdt: 100,
+  maxSlippageBps: 50,
+  recipientAllowlist: [],
+  ownWallets: [],
+};
+function makePolicy() {
+  return Object.assign({}, DEFAULT_POLICY, {
+    recipientAllowlist: [RECIPIENT_ADDRESS],
+    ownWallets: [ACTIVITY_WALLET],
+  });
+}
+function evaluateOrder(order, quote, st, policy) {
+  const reasons = [];
+  if (!policy.allowedCorridors.includes(order.corridor)) reasons.push('走廊 ' + order.corridor + ' 不在允许清单里');
+  if (!(order.amountUsdt > 0)) reasons.push('金额必须大于 0');
+  if (order.amountUsdt > policy.maxSingleUsdt) reasons.push('金额 ' + order.amountUsdt + ' USD₮ 超过单笔上限 ' + policy.maxSingleUsdt);
+  if (st.spentTodayUsdt + order.amountUsdt > policy.maxDailyUsdt) {
+    reasons.push('今日额度超限：今天已用 ' + st.spentTodayUsdt + ' + 本单 ' + order.amountUsdt + ' > 每日上限 ' + policy.maxDailyUsdt);
+  }
+  const recipient = (order.recipient ?? '').toLowerCase();
+  if (!recipient || !policy.recipientAllowlist.map((a) => a.toLowerCase()).includes(recipient)) {
+    reasons.push('收款人不在付款白名单里');
+  }
+  const ownWallets = new Set([...HARD_OWN_WALLETS, ...policy.ownWallets.map((a) => a.toLowerCase())]);
+  if (ownWallets.has(recipient)) reasons.push('收款人是自己的钱包——给自己付款不算汇款，拒绝');
+  if (quote) {
+    if (!Number.isFinite(quote.expiresAt)) reasons.push('报价到期时间缺失或看不懂');
+    else if (Date.now() > quote.expiresAt) reasons.push('报价已经过期');
+    if (!(quote.firmRate > 0)) {
+      reasons.push('报价汇率是 0 或无效——拒绝白付钱买回 0');
+    } else if (quote.previewRate > 0) {
+      const slipBps = Math.ceil(((quote.previewRate - quote.firmRate) / quote.previewRate) * 10000);
+      if (slipBps > policy.maxSlippageBps) reasons.push('报价滑点 ' + slipBps + ' bps 超过上限 ' + policy.maxSlippageBps + ' bps');
+    }
+  } else {
+    reasons.push('没有附带报价');
+  }
+  return reasons.length ? { decision: 'deny', reasons } : { decision: 'allow', reasons: ['走廊政策全部通过'] };
+}
+function evaluatePayout(payout, st, policy) {
+  const reasons = [];
+  if (!policy.allowedCorridors.includes(payout.corridor)) reasons.push('走廊 ' + payout.corridor + ' 不在允许清单里');
+  if (!(payout.amountLocal > 0)) reasons.push('付款金额必须大于 0');
+  if (!(payout.usdtEquivalent > 0)) {
+    reasons.push('算不出这笔付款折合多少 USD₮，没法核对限额，拒绝');
+  } else {
+    if (payout.usdtEquivalent > policy.maxSingleUsdt) reasons.push('付款折合 ' + payout.usdtEquivalent + ' USD₮ 超过单笔上限 ' + policy.maxSingleUsdt);
+    if (st.spentTodayUsdt + payout.usdtEquivalent > policy.maxDailyUsdt) {
+      reasons.push('今日额度超限：今天已用 ' + st.spentTodayUsdt + ' + 本笔 ' + payout.usdtEquivalent + ' > 每日上限 ' + policy.maxDailyUsdt);
+    }
+  }
+  const recipient = (payout.recipient ?? '').toLowerCase();
+  if (!recipient || !policy.recipientAllowlist.map((a) => a.toLowerCase()).includes(recipient)) {
+    reasons.push('收款人不在付款白名单里');
+  }
+  const ownWallets = new Set([...HARD_OWN_WALLETS, ...policy.ownWallets.map((a) => a.toLowerCase())]);
+  if (ownWallets.has(recipient)) reasons.push('收款人是自己的钱包——给自己付款不算汇款，拒绝');
+  return reasons.length ? { decision: 'deny', reasons } : { decision: 'allow', reasons: ['付款政策全部通过'] };
+}
+
+// ---------- src/textile.mjs：TakerControl 证明 payload（与脚本逐字一致） ----------
+function buildTakerControlPayload(taker, nonceHex, issuedAtMs) {
+  return {
+    domain: { name: 'Textile Taker Control', version: '1', chainId: CHAIN_ID },
+    types: {
+      TakerControl: [
+        { name: 'taker', type: 'address' },
+        { name: 'chainId', type: 'uint256' },
+        { name: 'nonce', type: 'bytes32' },
+        { name: 'issuedAt', type: 'uint256' },
+      ],
+    },
+    primaryType: 'TakerControl',
+    message: { taker, chainId: CHAIN_ID, nonce: nonceHex, issuedAt: issuedAtMs },
+  };
+}
+</script>
+<script>
+'use strict';
+/* ---------- Textile API（src/textile.mjs 的 keyless 路径） ---------- */
+async function textileApi(path, { method = 'GET', body, claim } = {}) {
+  let signal;
+  try { signal = AbortSignal.timeout(75000); } catch (e) { signal = undefined; }
+  const res = await fetch(TEXTILE_API + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(claim ? { 'X-Rfq-Claim': claim } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const er = json.error ?? {};
+    const err = new Error(er.message ?? ('Textile 接口返回 HTTP ' + res.status));
+    err.status = res.status; err.code = er.code; err.reason = er.details?.reason;
+    throw err;
+  }
+  return json.data;
+}
+function previewQuote({ sellToken, buyToken, sellAmount }) {
+  return textileApi('/rfq/preview', {
+    method: 'POST',
+    body: { chainId: CHAIN_ID, sellToken, buyToken, sellAmount: sellAmount.toString() },
+  });
+}
+function requestFirmQuote({ sellToken, buyToken, sellAmount, taker, takerProof }) {
+  const body = { chainId: CHAIN_ID, sellToken, buyToken, sellAmount: sellAmount.toString(), taker, takerProof };
+  return textileApi('/rfq/request', { method: 'POST', body });
+}
+function submitFill(rfqId, claimToken, txHash) {
+  return textileApi('/rfq/' + rfqId + '/submit', { method: 'POST', body: { txHash }, claim: claimToken });
+}
+function rfqStatus(rfqId, claimToken) {
+  return textileApi('/rfq/' + rfqId, { claim: claimToken });
+}
+
+// prepareSwapTx（src/textile.mjs）：校验 swap 目标 == 报价 spender 后追加 tag。
+function prepareSwapTx(quoteResponse, attributionTag) {
+  const swap = quoteResponse.transactions?.swap;
+  const quote = quoteResponse.quote;
+  if (!swap || !quote) throw new Error('报价返回里缺 transactions.swap 或 quote，已拒绝');
+  if (swap.to.toLowerCase() !== quote.spender.toLowerCase()) {
+    throw new Error('兑换目标地址和报价里的 spender 对不上，已拒绝（防被骗签）');
+  }
+  return { to: swap.to, data: appendSuffix(swap.data, attributionTag), value: swap.value ?? '0', chainId: CHAIN_ID };
+}
+// prepareApprovalTx（src/textile.mjs）：API 给的授权必须是给卖出代币、
+// 对 quote.spender、金额恰好等于 takerPays 的 approve，否则拒绝。
+const ERC20_IFACE = () => new ethers.Interface([
+  'function approve(address spender, uint256 amount) returns (bool)',
+  'function transfer(address to, uint256 amount) returns (bool)',
+  'function allowance(address owner, address spender) view returns (uint256)',
+  'function balanceOf(address account) view returns (uint256)',
+]);
+function prepareApprovalTx(quoteResponse, sellToken) {
+  const approval = quoteResponse.transactions?.approval;
+  const quote = quoteResponse.quote;
+  if (!approval) return null;
+  if (approval.to.toLowerCase() !== sellToken.toLowerCase()) throw new Error('API 给的授权目标不是卖出的代币，已拒绝');
+  const decoded = ERC20_IFACE().parseTransaction({ data: approval.data });
+  if (!decoded || decoded.name !== 'approve') throw new Error('API 给的授权不是 approve 调用，已拒绝');
+  const [spender, amount] = decoded.args;
+  if (spender.toLowerCase() !== quote.spender.toLowerCase()) throw new Error('API 授权的 spender 和报价对不上，已拒绝');
+  if (amount !== BigInt(quote.takerPays)) throw new Error('API 授权金额和报价 takerPays 对不上，已拒绝');
+  return { to: approval.to, data: approval.data, value: approval.value ?? '0', chainId: CHAIN_ID };
+}
+
+/* ---------- 链上只读（不用连钱包也能查余额） ---------- */
+const readProvider = window.ethers ? new ethers.JsonRpcProvider(RPC_URL) : null;
+function erc20Read(address) { return new ethers.Contract(address, ERC20_IFACE(), readProvider); }
+async function getBalances() {
+  const [celo, usdt, wcop] = await Promise.all([
+    readProvider.getBalance(ACTIVITY_WALLET),
+    erc20Read(USDT.address).balanceOf(ACTIVITY_WALLET),
+    erc20Read(WCOP.address).balanceOf(ACTIVITY_WALLET),
+  ]);
+  return { celo, usdt, wcop };
+}
+
+/* ---------- 钱包连接与守卫 ---------- */
+let walletProvider = null, signer = null, connectedAddress = null, walletChainId = null, walletOk = false;
+const $ = (id) => document.getElementById(id);
+function setStatus(id, html, cls) { const el = $(id); el.innerHTML = html; el.className = 'status' + (cls ? ' ' + cls : ''); }
+function txLink(hash) { return '<a class="tx" href="' + CELOSCAN + '/tx/' + hash + '" target="_blank" rel="noopener">' + hash + '</a>'; }
+
+function refreshGuard() {
+  const warn = $('wallet-warning');
+  const problems = [];
+  if (!connectedAddress) problems.push('还没连接钱包。');
+  else {
+    if (connectedAddress.toLowerCase() !== ACTIVITY_WALLET.toLowerCase()) {
+      problems.push('连上的地址不是活动钱包！现在连的是 ' + connectedAddress + '，请在欧易里切回活动钱包 0x1111…fefa 再操作。');
+    }
+    if (walletChainId !== CHAIN_ID) problems.push('当前网络不是 Celo 主网（现在是 chain ' + walletChainId + '），请切到 Celo 主网（42220）。');
+  }
+  walletOk = connectedAddress && connectedAddress.toLowerCase() === ACTIVITY_WALLET.toLowerCase() && walletChainId === CHAIN_ID;
+  if (connectedAddress && !walletOk) { warn.style.display = 'block'; warn.innerHTML = '<span class="warn">' + problems.join('<br>') + '</span>'; }
+  else warn.style.display = 'none';
+  if (walletOk) setStatus('wallet-status', '<span class="ok">已连接活动钱包，网络是 Celo 主网，可以往下走。</span>');
+  else if (connectedAddress) setStatus('wallet-status', '<span class="warn">钱包已连接但不对，见下面红字。</span>');
+  renderSteps();
+  return walletOk;
+}
+async function connectWallet() {
+  if (!window.ethers) { setStatus('wallet-status', '<span class="warn">页面组件没加载成功（ethers CDN 没打开），检查网络后刷新本页。</span>'); return; }
+  if (!window.ethereum) { setStatus('wallet-status', '<span class="warn">没找到钱包：请在欧易 App 的 Web3 钱包内置浏览器里打开本页。</span>'); return; }
+  try {
+    walletProvider = new ethers.BrowserProvider(window.ethereum);
+    await walletProvider.send('eth_requestAccounts', []);
+    signer = await walletProvider.getSigner();
+    connectedAddress = await signer.getAddress();
+    const net = await walletProvider.getNetwork();
+    walletChainId = Number(net.chainId);
+    if (walletChainId !== CHAIN_ID) {
+      try {
+        await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0xa4ec' }] });
+        const net2 = await walletProvider.getNetwork();
+        walletChainId = Number(net2.chainId);
+      } catch (e) { /* 切不过去就靠红字守卫拦住 */ }
+    }
+    refreshGuard();
+  } catch (e) {
+    setStatus('wallet-status', '<span class="warn">连接失败：' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  }
+}
+if (window.ethereum && window.ethereum.on) {
+  window.ethereum.on('accountsChanged', () => { connectedAddress = null; signer = null; connectWallet(); });
+  window.ethereum.on('chainChanged', () => { connectWallet(); });
+}
+
+/* ---------- 错误翻译 ---------- */
+function techInfo(e) { try { return String((e && (e.shortMessage || e.message)) || e).slice(0, 300); } catch (_) { return ''; } }
+function humanError(e) {
+  const msg = techInfo(e);
+  if (/ACTION_REJECTED|user rejected|User denied|denied/i.test(msg) || (e && e.code === 'ACTION_REJECTED')) return '你在钱包里点了取消，这一步没花钱，可以重新点按钮再来。';
+  if (/insufficient funds/i.test(msg)) return '钱包里 CELO 不够付手续费，先去第 0 步把水龙头领了。';
+  if (/Failed to fetch|NetworkError|network|timeout|Timeout/i.test(msg)) return '网络没通或接口超时，这一步没花钱，检查网络后重试。';
+  if (/CORS/i.test(msg)) return '接口被浏览器拦了（跨域），把本页截图发给管线处理。';
+  return '出错了，这一步没有完成。把下面这行技术信息截图发给管线。';
+}
+
+/* ---------- 步骤可用性 ---------- */
+let step0Done = false;
+function renderSteps() {
+  $('btn-register').disabled = !(walletOk && step0Done);
+  $('btn-preapprove').disabled = !(walletOk && state.registerTx);
+  $('btn-proof').disabled = !(walletOk && state.preapproveTx);
+  $('btn-quote').disabled = !(walletOk && state.proof);
+  $('btn-payout').disabled = !(walletOk && state.swapTx);
+  const sw = $('btn-swap');
+  if (sw) sw.disabled = !(walletOk && state.firm && !state.swapTx);
+  // 已完成标记回填
+  if (state.registerTx) {
+    $('step1-result').innerHTML = '<span class="ok">已注册</span>' + (state.agentId ? '，agent 编号：<b>' + state.agentId + '</b>' : '') + '<br>交易：' + txLink(state.registerTx);
+  }
+  if (state.preapproveTx) {
+    $('step2-result').innerHTML = '<span class="ok">已预授权 ' + (state.preapproveAmount ?? '') + ' USD₮</span>' +
+      (state.preapproveTx.startsWith('0x') ? '<br>交易：' + txLink(state.preapproveTx) : '（' + state.preapproveTx + '）');
+  }
+  if (state.proof) {
+    $('step3-status').innerHTML = '<span class="ok">已签名证明</span>，签名时间：' + new Date(state.proof.issuedAt).toLocaleTimeString('zh-CN') +
+      (Date.now() - state.proof.issuedAt > 45000 ? ' <span class="warn">（已超过约 60 秒，第 4 步会自动请你重签）</span>' : '');
+  }
+  if (state.swapTx) {
+    $('step4-result').innerHTML = '<span class="ok">兑换已上链</span>' + (state.fillStatus ? '，Textile 成交状态：' + state.fillStatus : '') + '<br>交易：' + txLink(state.swapTx);
+  }
+  if (state.payoutTx) {
+    $('step5-result').innerHTML = '<span class="ok">付款已上链</span><br>交易：' + txLink(state.payoutTx);
+  }
+}
+
+/* ---------- 第 0 步：余额与达标判定 ---------- */
+async function refreshBalances() {
+  if (!readProvider) return;
+  try {
+    const b = await getBalances();
+    $('bal-celo').textContent = Number(ethers.formatEther(b.celo)).toFixed(4) + ' CELO';
+    $('bal-usdt').textContent = ethers.formatUnits(b.usdt, USDT.decimals) + ' USD₮';
+    $('bal-wcop').textContent = ethers.formatUnits(b.wcop, WCOP.decimals) + ' wCOP';
+    const usdtOk = b.usdt >= ethers.parseUnits(FAUCET_TARGET_USDT, USDT.decimals);
+    const celoOk = b.celo > 0n;
+    step0Done = usdtOk && celoOk;
+    $('step0-status').innerHTML =
+      (usdtOk ? '<span class="ok">USD₮ 已达标（≥ ' + FAUCET_TARGET_USDT + '）</span>' : '<span class="warn">USD₮ 还没到 ' + FAUCET_TARGET_USDT + '，继续在 USD₮ 池重复领取。</span>') + '<br>' +
+      (celoOk ? '<span class="ok">CELO 有余额，可以付手续费</span>' : '<span class="warn">CELO 还是 0，没法付手续费，先领 CELO 池。</span>') +
+      (step0Done ? '<br><span class="ok">第 0 步完成，可以去第 1 步。</span>' : '');
+    renderSteps();
+  } catch (e) {
+    $('step0-status').innerHTML = '<span class="warn">余额查询失败：' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>';
+  }
+}
+
+/* ---------- 通用发交易 ---------- */
+async function sendAndWait(to, data, value, pendingEl, label) {
+  if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+  const tx = await signer.sendTransaction({ to, data, value: value ?? 0n });
+  setStatus(pendingEl, label + '已发出，等上链确认中…<br>交易：' + txLink(tx.hash));
+  const receipt = await readProvider.waitForTransaction(tx.hash, 1);
+  if (!receipt || receipt.status !== 1) throw new Error(label + '上链失败（交易被回滚），请把交易编号发给管线看');
+  return { tx, receipt };
+}
+
+/* ---------- 第 1 步：ERC-8004 注册（scripts/register-identity.mjs） ---------- */
+const IDENTITY_IFACE = () => new ethers.Interface([
+  'function register(string agentURI) returns (uint256 agentId)',
+  'function balanceOf(address account) view returns (uint256)',
+  'event Registered(uint256 indexed agentId, string agentURI, address indexed owner)',
+]);
+function b64utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+async function doRegister() {
+  const btn = $('btn-register'); btn.disabled = true;
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    // 防重复注册：名下已有身份且本页没记录时，先出声确认
+    try {
+      const reg = new ethers.Contract(IDENTITY_REGISTRY, IDENTITY_IFACE(), readProvider);
+      const n = await reg.balanceOf(ACTIVITY_WALLET);
+      if (n > 0n && !state.agentId) {
+        if (!confirm('这个钱包名下已经有 ' + n.toString() + ' 个 agent 身份了。\n如果 CorridorPay 已经注册过，不要重复注册，点「取消」并告诉管线。\n确定还要再注册一个新的吗？')) {
+          setStatus('step1-status', '已取消，没有花钱。');
+          return;
+        }
+      }
+    } catch (e) { if (e && e.message && e.message.includes('拦住')) throw e; /* 查不到就按脚本原样继续 */ }
+    const agentFile = JSON.parse(document.getElementById('agent-json').textContent);
+    const agentURI = 'data:application/json;base64,' + b64utf8(JSON.stringify(agentFile));
+    let data = IDENTITY_IFACE().encodeFunctionData('register', [agentURI]);
+    data = appendSuffix(data, ATTRIBUTION_TAG); // 注册交易也带 tag（与脚本一致）
+    setStatus('step1-status', '请在欧易里确认这笔注册交易（只花一点 CELO 手续费）…');
+    const { tx, receipt } = await sendAndWait(IDENTITY_REGISTRY, data, 0n, 'step1-status', '注册交易');
+    state.registerTx = tx.hash;
+    let agentId = null;
+    for (const log of receipt.logs) {
+      try {
+        const parsed = IDENTITY_IFACE().parseLog(log);
+        if (parsed && parsed.name === 'Registered') { agentId = parsed.args.agentId.toString(); break; }
+      } catch (e) { /* 不是这个事件就跳过 */ }
+    }
+    state.agentId = agentId;
+    record({ type: 'identity_registered', txHash: tx.hash, agentId });
+    setStatus('step1-status', '<span class="ok">注册成功！</span>');
+    renderSteps();
+  } catch (e) {
+    setStatus('step1-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+
+/* ---------- 第 2 步：预授权（swap-textile.mjs --preapprove + Tether 重置规则） ---------- */
+function currentAmount() {
+  const v = ($('inp-amount').value || '').trim();
+  if (!/^\d+(\.\d+)?$/.test(v)) return null;
+  return v;
+}
+async function doPreapprove() {
+  const btn = $('btn-preapprove'); btn.disabled = true;
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    const amountStr = currentAmount();
+    if (!amountStr) { setStatus('step2-status', '<span class="warn">金额格式不对，填普通小数，比如 1.00</span>'); return; }
+    state.amountStr = amountStr; save();
+    const sellAmount = ethers.parseUnits(amountStr, USDT.decimals);
+    const usdt = erc20Read(USDT.address);
+    const allowance = await usdt.allowance(ACTIVITY_WALLET, TEXTILE_REACTOR);
+    if (allowance >= sellAmount) {
+      state.preapproveTx = '已有足够授权，免签';
+      state.preapproveAmount = amountStr;
+      record({ type: 'payload_prepared', step: 'preapprove', spender: TEXTILE_REACTOR, amount: amountStr, note: 'allowance already sufficient' });
+      setStatus('step2-status', '<span class="ok">链上已有足够授权，这一步不用签。</span>');
+      renderSteps();
+      return;
+    }
+    // USD₮ 是 Tether 规则：非零授权改额要先归零（同脚本报价流程的处理）
+    if (allowance > 0n) {
+      setStatus('step2-status', '先把旧授权归零（USD₮ 的规则），请在欧易里确认…');
+      const zeroData = ERC20_IFACE().encodeFunctionData('approve', [TEXTILE_REACTOR, 0n]);
+      await sendAndWait(USDT.address, zeroData, 0n, 'step2-status', '授权归零');
+    }
+    const data = ERC20_IFACE().encodeFunctionData('approve', [TEXTILE_REACTOR, sellAmount]);
+    setStatus('step2-status', '请在欧易里确认授权：允许兑换合约花 ' + amountStr + ' USD₮…');
+    const { tx } = await sendAndWait(USDT.address, data, 0n, 'step2-status', '授权交易');
+    state.preapproveTx = tx.hash;
+    state.preapproveAmount = amountStr;
+    record({ type: 'payload_prepared', step: 'preapprove', spender: TEXTILE_REACTOR, amount: amountStr });
+    setStatus('step2-status', '<span class="ok">预授权成功！</span>');
+    renderSteps();
+  } catch (e) {
+    setStatus('step2-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+
+/* ---------- 第 3 步：TakerControl 签名 ---------- */
+function newNonce() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function doSignProof() {
+  if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+  const nonce = newNonce();
+  const issuedAt = Date.now();
+  const payload = buildTakerControlPayload(ACTIVITY_WALLET, nonce, issuedAt);
+  const signature = await signer.signTypedData(payload.domain, payload.types, payload.message);
+  state.proof = { nonce, issuedAt, signature };
+  record({ type: 'taker_proof_requested', nonce, issuedAt });
+  save();
+}
+async function onSignProof() {
+  const btn = $('btn-proof'); btn.disabled = true;
+  try {
+    setStatus('step3-status', '请在欧易里签这条消息（不花钱、不授权）…');
+    await doSignProof();
+    setStatus('step3-status', '<span class="ok">签名成功！</span>马上接着做第 4 步（签名约 60 秒内有效）。');
+    renderSteps();
+  } catch (e) {
+    setStatus('step3-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+
+/* ---------- 第 4 步：报价 + 兑换（swap-textile.mjs 主流程） ---------- */
+let countdownTimer = null;
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  const tick = () => {
+    const el = $('quote-countdown');
+    if (!state.firm || state.swapTx) { el.textContent = '…'; return; }
+    const left = Math.round((Date.parse(state.firm.resp.quote.expiresAt) - Date.now()) / 1000);
+    el.textContent = left > 0 ? left + ' 秒' : '已过期';
+    const sw = $('btn-swap');
+    if (left <= 0) {
+      sw.disabled = true;
+      setStatus('step4-status', '<span class="warn">报价已过期，一分钱没花。重新点「获取报价」再来。</span>');
+      state.firm = null; save();
+      $('quote-panel').classList.add('hidden');
+      if (countdownTimer) clearInterval(countdownTimer);
+    } else {
+      sw.disabled = !walletOk;
+    }
+  };
+  tick();
+  countdownTimer = setInterval(tick, 500);
+}
+async function doGetQuote() {
+  const btn = $('btn-quote'); btn.disabled = true;
+  $('quote-panel').classList.add('hidden');
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    const amountStr = state.amountStr || DEFAULT_AMOUNT_USDT;
+    if (!/^\d+(\.\d+)?$/.test(amountStr)) throw new Error('金额格式不对：' + amountStr);
+    const amountUsdt = Number(amountStr);
+    const sellAmount = ethers.parseUnits(amountStr, USDT.decimals);
+    const policy = makePolicy();
+    // 1) 预览报价（免费）
+    setStatus('step4-status', '正在看预览报价…');
+    const preview = await previewQuote({ sellToken: USDT.address, buyToken: WCOP.address, sellAmount });
+    if (preview?.status !== 'preview') {
+      setStatus('step4-status', '<span class="warn">现在没有预览报价：' + (preview?.status ?? '') + ' ' + (preview?.reason ?? '') + '。一分钱没花，稍后再试。</span>');
+      return;
+    }
+    const previewRate = Number(preview.buyAmount) / 10 ** WCOP.decimals / amountUsdt;
+    // 2) 政策预检（同脚本：先用预览汇率过一遍闸）
+    const pre = evaluateOrder(
+      { corridor: 'wCOP', amountUsdt, recipient: RECIPIENT_ADDRESS },
+      { previewRate, firmRate: previewRate, expiresAt: Date.now() + 60000 },
+      { spentTodayUsdt: spentTodayUsdt() }, policy);
+    if (pre.decision !== 'allow') {
+      setStatus('step4-status', '<span class="warn">政策闸没放行：' + pre.reasons.join('；') + '。一分钱没花。</span>');
+      return;
+    }
+    // 3) 证明过期就先重签（脚本每次运行都会现生成新证明）
+    if (!state.proof || Date.now() - state.proof.issuedAt > 45000) {
+      setStatus('step4-status', '签名证明已过期，请在欧易里再签一次（不花钱）…');
+      await doSignProof();
+    }
+    // 4) 正式报价
+    setStatus('step4-status', '政策预检通过。正在向做市商要正式报价，最长约 70 秒，别关页面…');
+    const firm = await requestFirmQuote({
+      sellToken: USDT.address, buyToken: WCOP.address, sellAmount,
+      taker: ACTIVITY_WALLET,
+      takerProof: { nonce: state.proof.nonce, issuedAt: state.proof.issuedAt, signature: state.proof.signature },
+    });
+    if (firm.status === 'no_quote' || !firm.quote) {
+      setStatus('step4-status', '<span class="warn">做市商没给正式报价（' + (firm.status ?? '') + ' ' + (firm.reason ?? '') + '）。一分钱没花——常见原因是金额太小，等水龙头领够或把金额改大再试。</span>');
+      return;
+    }
+    const { quote } = firm;
+    if (BigInt(quote.takerPays) > sellAmount) {
+      setStatus('step4-status', '<span class="warn">报价要扣的钱比本单金额还多，已拒绝。一分钱没花。</span>');
+      return;
+    }
+    // 5) 正式报价过政策闸（滑点/到期）
+    const firmRate = Number(quote.buyAmount) / 10 ** WCOP.decimals / amountUsdt;
+    const gate = evaluateOrder(
+      { corridor: 'wCOP', amountUsdt, recipient: RECIPIENT_ADDRESS },
+      { previewRate, firmRate, expiresAt: Date.parse(quote.expiresAt) },
+      { spentTodayUsdt: spentTodayUsdt() }, policy);
+    record({ type: 'firm_quote', rfqId: firm.rfqId, takerPays: quote.takerPays, buyAmount: quote.buyAmount, gate: gate.decision });
+    if (gate.decision !== 'allow') {
+      setStatus('step4-status', '<span class="warn">正式报价没过政策闸：' + gate.reasons.join('；') + '。一分钱没花，重新获取报价再试。</span>');
+      return;
+    }
+    // 6) 剩余有效期 <120 秒不给签（同脚本的安全线）
+    const msLeft = Date.parse(quote.expiresAt) - Date.now();
+    if (!Number.isFinite(msLeft) || msLeft < 120000) {
+      setStatus('step4-status', '<span class="warn">这个报价只剩 ' + Math.round(msLeft / 1000) + ' 秒，不够完成签名，已作废。一分钱没花，重新点「获取报价」。</span>');
+      return;
+    }
+    state.firm = { resp: firm, previewRate, amountStr };
+    save();
+    $('quote-pay').textContent = ethers.formatUnits(BigInt(quote.takerPays), USDT.decimals) + ' USD₮';
+    $('quote-get').textContent = '≈ ' + ethers.formatUnits(BigInt(quote.buyAmount), WCOP.decimals) + ' wCOP';
+    $('quote-panel').classList.remove('hidden');
+    setStatus('step4-status', '<span class="ok">报价拿到！</span>核对上面的付出/收到，在倒计时结束前点「确认兑换」。');
+    startCountdown();
+    renderSteps();
+  } catch (e) {
+    setStatus('step4-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+async function doSwapSend() {
+  const btn = $('btn-swap'); btn.disabled = true;
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    const firm = state.firm?.resp;
+    if (!firm) throw new Error('没有可用报价，先获取报价');
+    const { rfqId, claimToken, quote } = firm;
+    if (Date.now() > Date.parse(quote.expiresAt)) throw new Error('报价已过期，重新获取报价');
+    const takerPays = BigInt(quote.takerPays);
+    // allowance 感知（同脚本）：够就不授权；非零不足先归零再授权
+    const usdt = erc20Read(USDT.address);
+    const allowance = await usdt.allowance(ACTIVITY_WALLET, quote.spender);
+    if (allowance < takerPays) {
+      if (allowance > 0n) {
+        setStatus('step4-status', '先归零旧授权（USD₮ 规则），请确认…');
+        const zeroData = ERC20_IFACE().encodeFunctionData('approve', [quote.spender, 0n]);
+        await sendAndWait(USDT.address, zeroData, 0n, 'step4-status', '授权归零');
+      }
+      let ap = null;
+      try { ap = prepareApprovalTx(firm, USDT.address); } catch (e) { throw e; }
+      const apTo = ap ? ap.to : USDT.address;
+      const apData = ap ? ap.data : ERC20_IFACE().encodeFunctionData('approve', [quote.spender, takerPays]);
+      setStatus('step4-status', '请确认这笔兑换专属授权…');
+      await sendAndWait(apTo, apData, 0n, 'step4-status', '兑换授权');
+    }
+    const swap = prepareSwapTx(firm, ATTRIBUTION_TAG); // 校验目标 + 追加 tag
+    // payload 一备好就按已占用记账（同脚本，日限额防绕）
+    record({
+      type: 'swap_payload_prepared', rfqId,
+      amountUsdt: Number(ethers.formatUnits(takerPays, USDT.decimals)),
+      spender: quote.spender,
+    });
+    setStatus('step4-status', '请在欧易里确认兑换交易（赶在倒计时结束前）…');
+    const { tx } = await sendAndWait(swap.to, swap.data, BigInt(swap.value ?? '0'), 'step4-status', '兑换交易');
+    state.swapTx = tx.hash;
+    const actualUsdt = Number(ethers.formatUnits(takerPays, USDT.decimals));
+    record({ type: 'swap_broadcast', txHash: tx.hash, rfqId, amountUsdt: actualUsdt });
+    // 向 Textile 回报成交 + 查状态（失败不影响链上成交，同脚本）
+    try {
+      await submitFill(rfqId, claimToken, tx.hash);
+      const st = await rfqStatus(rfqId, claimToken);
+      state.fillStatus = st.status;
+    } catch (e) {
+      state.fillStatus = '回报失败（链上已成交，把交易编号发管线补报）';
+    }
+    save();
+    setStatus('step4-status', '<span class="ok">兑换成功！</span>');
+    $('quote-panel').classList.add('hidden');
+    state.firm = null; save();
+    renderSteps();
+    refreshBalances();
+  } catch (e) {
+    setStatus('step4-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+
+/* ---------- 第 5 步：付款（scripts/pay-recipient.mjs，默认付全部 wCOP 余额） ---------- */
+async function doPayout() {
+  const btn = $('btn-payout'); btn.disabled = true;
+  try {
+    if (!refreshGuard()) throw new Error('钱包地址或网络不对，已拦住');
+    const wcop = erc20Read(WCOP.address);
+    const balance = await wcop.balanceOf(ACTIVITY_WALLET);
+    if (balance <= 0n) {
+      setStatus('step5-status', '<span class="warn">钱包里还没有 wCOP，先完成第 4 步兑换。</span>');
+      return;
+    }
+    const amount = balance;
+    // 折 USD₮ 等值过闸（实时预览；算不出就按 0 处理，闸会拒绝——fail closed，同脚本）
+    let usdtEquivalent = 0;
+    try {
+      const pv = await previewQuote({ sellToken: WCOP.address, buyToken: USDT.address, sellAmount: amount });
+      if (pv?.status === 'preview') usdtEquivalent = Number(pv.buyAmount) / 10 ** USDT.decimals;
+    } catch (e) { /* 等值保持 0，闸会拒绝 */ }
+    const gate = evaluatePayout(
+      { corridor: 'wCOP', amountLocal: Number(ethers.formatUnits(amount, WCOP.decimals)), usdtEquivalent, recipient: RECIPIENT_ADDRESS },
+      { spentTodayUsdt: spentTodayUsdt() }, makePolicy());
+    if (gate.decision !== 'allow') {
+      setStatus('step5-status', '<span class="warn">付款没过政策闸：' + gate.reasons.join('；') + '。一分钱没花。</span>');
+      return;
+    }
+    let data = ERC20_IFACE().encodeFunctionData('transfer', [RECIPIENT_ADDRESS, amount]);
+    data = appendSuffix(data, ATTRIBUTION_TAG); // 付款交易带 tag（与脚本一致）
+    setStatus('step5-status', '政策闸通过。请在欧易里确认付款：' + ethers.formatUnits(amount, WCOP.decimals) + ' wCOP → Celo Community Fund…');
+    const { tx } = await sendAndWait(WCOP.address, data, 0n, 'step5-status', '付款交易');
+    state.payoutTx = tx.hash;
+    record({ type: 'payout_broadcast', txHash: tx.hash, corridor: 'wCOP', recipient: RECIPIENT_ADDRESS, usdtEquivalent });
+    setStatus('step5-status', '<span class="ok">付款成功！全部步骤完成，把本页截图发给管线。</span>');
+    renderSteps();
+    refreshBalances();
+  } catch (e) {
+    setStatus('step5-status', '<span class="warn">' + humanError(e) + '</span><div class="tech">' + techInfo(e) + '</div>');
+  } finally { renderSteps(); }
+}
+
+/* ---------- 初始化 ---------- */
+document.querySelectorAll('[data-copy]').forEach((el) => {
+  el.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(el.getAttribute('data-copy')); el.textContent = '已复制'; setTimeout(() => { el.textContent = '复制池码'; }, 1500); }
+    catch (e) { el.textContent = '长按池码复制'; }
+  });
+});
+$('btn-connect').addEventListener('click', connectWallet);
+$('btn-refresh-bal').addEventListener('click', refreshBalances);
+$('btn-register').addEventListener('click', doRegister);
+$('btn-preapprove').addEventListener('click', doPreapprove);
+$('btn-proof').addEventListener('click', onSignProof);
+$('btn-quote').addEventListener('click', doGetQuote);
+$('btn-swap').addEventListener('click', doSwapSend);
+$('btn-payout').addEventListener('click', doPayout);
+$('inp-amount').value = state.amountStr || DEFAULT_AMOUNT_USDT;
+$('inp-amount').addEventListener('change', () => {
+  const v = currentAmount();
+  if (v && v !== state.amountStr) {
+    state.amountStr = v;
+    if (state.preapproveTx && state.preapproveAmount !== v) {
+      state.preapproveTx = null; state.preapproveAmount = null;
+      setStatus('step2-status', '<span class="warn">金额改了，第 2 步授权要按新金额重做。</span>');
+      $('step2-result').innerHTML = '';
+    }
+    save(); renderSteps();
+  }
+});
+$('btn-reset').addEventListener('click', () => {
+  if (confirm('只清掉本页的进度记录，链上已完成的交易不受影响。确定清除吗？')) {
+    try { localStorage.removeItem(LS_KEY); } catch (e) {}
+    location.reload();
+  }
+});
+if (!window.ethers) {
+  setStatus('wallet-status', '<span class="warn">页面组件没加载成功（ethers CDN 没打开），检查网络后刷新本页。</span>');
+} else {
+  refreshBalances();
+  renderSteps();
+  // 若第 4 步报价还没用掉，恢复倒计时显示
+  if (state.firm && !state.swapTx) {
+    const q = state.firm.resp.quote;
+    $('quote-pay').textContent = ethers.formatUnits(BigInt(q.takerPays), USDT.decimals) + ' USD₮';
+    $('quote-get').textContent = '≈ ' + ethers.formatUnits(BigInt(q.buyAmount), WCOP.decimals) + ' wCOP';
+    $('quote-panel').classList.remove('hidden');
+    startCountdown();
+  }
+}
+</script>
+</body>
+</html>
