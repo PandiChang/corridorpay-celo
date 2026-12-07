@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateOrder, DEFAULT_POLICY } from '../src/policy.mjs';
+import { evaluateOrder, evaluatePayout, DEFAULT_POLICY } from '../src/policy.mjs';
 
 const RECIPIENT = '0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972'; // Celo Community Fund
 const OWN = '0x111111cab58e134a2e3ecd8d3fb72488cf01fefa';
@@ -56,4 +56,46 @@ test('denies an expired quote and a missing quote', () => {
   assert.equal(expired.decision, 'deny');
   const none = evaluateOrder(goodOrder, null, fresh, policy);
   assert.equal(none.decision, 'deny');
+});
+
+test('denies a zero firm rate (fail closed)', () => {
+  const v = evaluateOrder(goodOrder, { ...goodQuote, firmRate: 0 }, fresh, policy);
+  assert.equal(v.decision, 'deny');
+  assert.match(v.reasons.join(' '), /rate is zero/);
+});
+
+test('denies an unparseable quote expiry', () => {
+  const v = evaluateOrder(goodOrder, { ...goodQuote, expiresAt: Number.NaN }, fresh, policy);
+  assert.equal(v.decision, 'deny');
+  assert.match(v.reasons.join(' '), /expiry/);
+});
+
+test('slippage a hair over the cap cannot round in', () => {
+  const q = { previewRate: 10_000, firmRate: 10_000 - 50.4, expiresAt: Date.now() + 60_000 };
+  const v = evaluateOrder(goodOrder, q, fresh, policy);
+  assert.equal(v.decision, 'deny');
+});
+
+test('payout gate: allows a normal payout, caps the USD equivalent', () => {
+  const ok = evaluatePayout(
+    { corridor: 'wCOP', amountLocal: 300, usdtEquivalent: 0.09, recipient: RECIPIENT },
+    fresh, policy,
+  );
+  assert.equal(ok.decision, 'allow');
+  const over = evaluatePayout(
+    { corridor: 'wCOP', amountLocal: 300, usdtEquivalent: 26, recipient: RECIPIENT },
+    fresh, policy,
+  );
+  assert.equal(over.decision, 'deny');
+});
+
+test('payout gate: prize wallet is refused even if allowlisted', () => {
+  const PRIZE = '0x00f66cb410890171a05a3afdf2ad1e8888888888';
+  const badPolicy = { ...policy, recipientAllowlist: [PRIZE] };
+  const v = evaluatePayout(
+    { corridor: 'wCOP', amountLocal: 300, usdtEquivalent: 0.09, recipient: PRIZE },
+    fresh, badPolicy,
+  );
+  assert.equal(v.decision, 'deny');
+  assert.match(v.reasons.join(' '), /own wallets/);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toDataSuffix, appendSuffix, fromDataSuffix } from '../src/attribution.mjs';
+import { toDataSuffix, appendSuffix, fromDataSuffix, parseSuffix } from '../src/attribution.mjs';
 
 test('matches the SDK documentation example vector', () => {
   // From celo-org/attribution-tags docs: code "celo" encodes as
@@ -33,4 +33,13 @@ test('rejects malformed codes', () => {
 
 test('unrelated calldata has no suffix', () => {
   assert.equal(fromDataSuffix('0xa9059cbb' + '00'.repeat(64)), null);
+});
+
+test('appendSuffix merges into a foreign suffix instead of stacking', () => {
+  const foreign = appendSuffix('0x1234abcd', 'otherapp');
+  const merged = appendSuffix(foreign, 'celo_3ad97156523a');
+  const parsed = parseSuffix(merged);
+  assert.deepEqual(parsed.codes, ['otherapp', 'celo_3ad97156523a']);
+  // Exactly one marker sequence (4 repetitions of 8021) in the result.
+  assert.equal(merged.split('8021802180218021802180218021').length - 1, 1);
 });

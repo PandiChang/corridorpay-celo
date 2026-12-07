@@ -24,10 +24,24 @@ export function readAll() {
     .map((l) => JSON.parse(l));
 }
 
-// Sum of USD₮ sold by settled (or broadcast) swaps today, for the daily cap.
+// Sum of USD₮ committed today, for the daily cap. Counts BOTH broadcast
+// swaps and payload-prepared (pending) swaps, de-duplicated by rfqId with
+// the broadcast record winning — so the cap cannot be dodged by simply
+// never running --verify after signing.
 export function spentTodayUsdt(now = new Date()) {
   const day = now.toISOString().slice(0, 10);
-  return readAll()
-    .filter((e) => e.type === 'swap_broadcast' && e.ts?.slice(0, 10) === day)
-    .reduce((sum, e) => sum + (e.amountUsdt ?? 0), 0);
+  const byRfq = new Map();
+  for (const e of readAll()) {
+    if (e.ts?.slice(0, 10) !== day) continue;
+    if (e.type === 'swap_payload_prepared' && e.rfqId) {
+      if (!byRfq.has(e.rfqId)) byRfq.set(e.rfqId, e.amountUsdt ?? 0);
+    }
+    if (e.type === 'swap_broadcast') {
+      byRfq.set(e.rfqId ?? `tx:${e.txHash}`, e.amountUsdt ?? byRfq.get(e.rfqId) ?? 0);
+    }
+    if (e.type === 'payout_broadcast' && e.usdtEquivalent) {
+      byRfq.set(`payout:${e.txHash}`, e.usdtEquivalent);
+    }
+  }
+  return [...byRfq.values()].reduce((sum, v) => sum + v, 0);
 }

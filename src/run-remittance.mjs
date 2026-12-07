@@ -32,7 +32,12 @@ const argOf = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 const corridorKey = argOf('corridor', DEFAULT_CORRIDOR);
-const amountUsdt = Number(argOf('amount', SWAP_AMOUNT_USDT));
+const amountStr = argOf('amount', SWAP_AMOUNT_USDT);
+if (!/^\d+(\.\d+)?$/.test(amountStr)) {
+  console.error(`Invalid --amount "${amountStr}": use a plain decimal like 0.10 (no exponents).`);
+  process.exit(1);
+}
+const amountUsdt = Number(amountStr);
 const recipient = argOf('recipient', RECIPIENT_ADDRESS);
 const corridor = CORRIDORS[corridorKey];
 if (!corridor) {

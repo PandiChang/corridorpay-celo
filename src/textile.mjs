@@ -7,7 +7,8 @@
 //   - POST /rfq/{id}/submit with the X-Rfq-Claim header after broadcasting.
 // Docs: docs.textilecredit.com/api/v2/rfq and /guides/swap-from-a-script.
 
-import { TEXTILE_API, TEXTILE_API_KEY, CHAIN_ID } from './config.mjs';
+import { decodeFunctionData, erc20Abi } from 'viem';
+import { TEXTILE_API, TEXTILE_API_KEY, CHAIN_ID, TEXTILE_REACTOR } from './config.mjs';
 import { appendSuffix } from './attribution.mjs';
 
 async function api(path, { method = 'GET', body, claim } = {}) {
@@ -92,10 +93,22 @@ export function rfqStatus(rfqId, claimToken) {
 // Prepare the swap transaction for external signing: take the API-returned
 // transactions.swap and append OUR attribution tag (keyless path — the
 // loops.house guide says: append your tag to transactions.swap.data before
-// sending; never append a second suffix if one is already there).
+// sending; if the data already carries an ERC-8021 suffix the codes are
+// merged into one suffix, never stacked).
+//
+// The payload is VALIDATED before it is shown to the signer: the swap must
+// target the quote's own spender, so a malformed or tampered API response
+// cannot trick the signer into an arbitrary call.
 export function prepareSwapTx(quoteResponse, attributionTag) {
   const swap = quoteResponse.transactions?.swap;
-  if (!swap) throw new Error('quote response has no transactions.swap');
+  const quote = quoteResponse.quote;
+  if (!swap || !quote) throw new Error('quote response is missing transactions.swap or quote');
+  if (swap.to.toLowerCase() !== quote.spender.toLowerCase()) {
+    throw new Error(`swap target ${swap.to} does not match quote spender ${quote.spender} — refusing to prepare`);
+  }
+  if (quote.spender.toLowerCase() !== TEXTILE_REACTOR.toLowerCase()) {
+    console.log(`Note: quote spender ${quote.spender} is not the standard Textile reactor (vault-executor quote). Proceeding, target matches the quote.`);
+  }
   return {
     to: swap.to,
     data: appendSuffix(swap.data, attributionTag),
@@ -104,10 +117,26 @@ export function prepareSwapTx(quoteResponse, attributionTag) {
   };
 }
 
-export function prepareApprovalTx(quoteResponse) {
+// Validate the API-returned approval against the quote: it must be an
+// ERC-20 approve of the SELL token, to quote.spender, for exactly
+// quote.takerPays. Anything else is refused before a human ever sees it.
+export function prepareApprovalTx(quoteResponse, sellToken) {
   const approval = quoteResponse.transactions?.approval;
+  const quote = quoteResponse.quote;
   if (!approval) return null;
-  // The approval is plain ERC-20 approve calldata; per Textile docs it
-  // carries no attribution tag.
+  if (approval.to.toLowerCase() !== sellToken.toLowerCase()) {
+    throw new Error(`approval target ${approval.to} is not the sell token ${sellToken} — refusing to prepare`);
+  }
+  const decoded = decodeFunctionData({ abi: erc20Abi, data: approval.data });
+  if (decoded.functionName !== 'approve') {
+    throw new Error(`approval payload is not an ERC-20 approve (got ${decoded.functionName}) — refusing to prepare`);
+  }
+  const [spender, amount] = decoded.args;
+  if (spender.toLowerCase() !== quote.spender.toLowerCase()) {
+    throw new Error(`approval spender ${spender} does not match quote spender ${quote.spender} — refusing to prepare`);
+  }
+  if (amount !== BigInt(quote.takerPays)) {
+    throw new Error(`approval amount ${amount} does not match quote takerPays ${quote.takerPays} — refusing to prepare`);
+  }
   return { to: approval.to, data: approval.data, value: approval.value ?? '0', chainId: CHAIN_ID };
 }

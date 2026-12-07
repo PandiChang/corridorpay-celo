@@ -17,7 +17,7 @@
 //   node scripts/swap-textile.mjs --verify <txHash> --rfq <rfqId>
 //       -> checks the receipt, reports the fill to Textile, logs evidence
 
-import { createPublicClient, http, erc20Abi, parseUnits, formatUnits } from 'viem';
+import { createPublicClient, http, erc20Abi, encodeFunctionData, parseUnits, formatUnits } from 'viem';
 import { celo } from 'viem/chains';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -25,7 +25,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ACTIVITY_WALLET, ATTRIBUTION_TAG, CORRIDORS, DEFAULT_CORRIDOR, RPC_URL,
-  SWAP_AMOUNT_USDT, USDT, CELOSCAN, RECIPIENT_ADDRESS,
+  SWAP_AMOUNT_USDT, USDT, CELOSCAN, RECIPIENT_ADDRESS, TEXTILE_REACTOR,
 } from '../src/config.mjs';
 import { previewQuote, requestFirmQuote, buildTakerControlPayload, prepareSwapTx, prepareApprovalTx, submitFill, rfqStatus } from '../src/textile.mjs';
 import { evaluateOrder, DEFAULT_POLICY } from '../src/policy.mjs';
@@ -37,10 +37,40 @@ const argOf = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : fallback;
 };
-const corridor = CORRIDORS[argOf('corridor', DEFAULT_CORRIDOR)];
-const amountUsdt = Number(argOf('amount', SWAP_AMOUNT_USDT));
-const sellAmount = parseUnits(String(amountUsdt), USDT.decimals);
+const corridorKey = argOf('corridor', DEFAULT_CORRIDOR);
+const corridor = CORRIDORS[corridorKey];
+if (!corridor) {
+  console.error(`Unknown corridor ${corridorKey}. Listed corridors: ${Object.keys(CORRIDORS).join(', ')}`);
+  process.exit(1);
+}
+const amountStr = argOf('amount', SWAP_AMOUNT_USDT);
+if (!/^\d+(\.\d+)?$/.test(amountStr)) {
+  console.error(`Invalid --amount "${amountStr}": use a plain decimal like 0.10 (no exponents).`);
+  process.exit(1);
+}
+const amountUsdt = Number(amountStr);
+const sellAmount = parseUnits(amountStr, USDT.decimals);
 const pub = createPublicClient({ chain: celo, transport: http(RPC_URL) });
+
+const approveCalldata = (spender, amount) =>
+  encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [spender, amount] });
+
+// --- pre-approve mode --------------------------------------------------------
+// Firm quotes live ~60 s — far too short to fit "approve, wait for it to
+// mine, then swap" inside one window with a human signing. The Celo docs'
+// own guidance is to approve AHEAD: this mode prints an approval of the
+// order amount to the standard Textile reactor, to be signed before any
+// quote is requested. The quote-time flow then only needs the swap itself.
+if (args.includes('--preapprove')) {
+  console.log('=== Pre-approval — payload for external signing (do this BEFORE requesting a quote) ===');
+  console.log(`Token: ${USDT.symbol} ${USDT.address}`);
+  console.log(`Approve: ${TEXTILE_REACTOR} (Textile LimitOrderReactor) may spend ${amountStr} ${USDT.symbol}`);
+  console.log(`Calldata: ${approveCalldata(TEXTILE_REACTOR, sellAmount)}`);
+  console.log('Note: if a quote arrives with a different spender (vault-executor quotes),');
+  console.log('a fresh in-window approval for that spender will be printed by the quote flow.');
+  record({ type: 'payload_prepared', step: 'preapprove', spender: TEXTILE_REACTOR, amount: amountStr });
+  process.exit(0);
+}
 
 // --- verify mode -----------------------------------------------------------
 const verifyIdx = args.indexOf('--verify');
@@ -50,11 +80,14 @@ if (verifyIdx >= 0) {
   const receipt = await pub.getTransactionReceipt({ hash: txHash });
   console.log(`Swap tx ${txHash}: status ${receipt.status}`);
   console.log(`Evidence: ${CELOSCAN}/tx/${txHash}`);
-  record({ type: 'swap_broadcast', txHash, amountUsdt, evidence: `${CELOSCAN}/tx/${txHash}` });
   if (rfqId) {
     const quoteFile = join(root, 'ledger', `quote-${rfqId}.json`);
     if (existsSync(quoteFile)) {
-      const { claimToken } = JSON.parse(readFileSync(quoteFile, 'utf8'));
+      const stored = JSON.parse(readFileSync(quoteFile, 'utf8'));
+      const { claimToken } = stored;
+      // Account the ACTUAL debit from the quote, not a CLI-supplied number.
+      const actualUsdt = Number(formatUnits(BigInt(stored.quote.takerPays), USDT.decimals));
+      record({ type: 'swap_broadcast', txHash, rfqId, amountUsdt: actualUsdt, evidence: `${CELOSCAN}/tx/${txHash}` });
       try {
         await submitFill(rfqId, claimToken, txHash);
         const status = await rfqStatus(rfqId, claimToken);
@@ -114,6 +147,10 @@ if (firm.status === 'no_quote' || !firm.quote) {
   process.exit(3);
 }
 const { rfqId, claimToken, quote } = firm;
+if (BigInt(quote.takerPays) > sellAmount) {
+  console.log(`Quote rejected: takerPays ${quote.takerPays} exceeds the requested sellAmount ${sellAmount}. Nothing was spent.`);
+  process.exit(1);
+}
 writeFileSync(join(root, 'ledger', `quote-${rfqId}.json`), JSON.stringify(firm, null, 2));
 const firmRate = Number(quote.buyAmount) / 10 ** corridor.decimals / amountUsdt;
 const gate = evaluateOrder(
@@ -127,10 +164,41 @@ console.log(`Policy gate on firm quote: ${gate.decision.toUpperCase()} — ${gat
 record({ type: 'firm_quote', rfqId, takerPays: quote.takerPays, buyAmount: quote.buyAmount, gate: gate.decision });
 if (gate.decision !== 'allow') process.exit(1);
 
-const approval = prepareApprovalTx(firm);
+// Firm quotes live ~60 s. With a human signing externally, payloads are
+// only worth printing if a realistic signing window remains.
+const msLeft = Date.parse(quote.expiresAt) - Date.now();
+if (!Number.isFinite(msLeft) || msLeft < 120_000) {
+  console.log(`Quote ${rfqId} leaves only ${Math.round(msLeft / 1000)}s of validity — too short for external signing. Re-run for a fresh quote (pre-approve first with --preapprove). Nothing was spent.`);
+  process.exit(3);
+}
+
+// Allowance-aware approval sequence. USD₮ follows Tether semantics: a
+// non-zero allowance cannot be changed directly — it must be reset to 0
+// first. And if the standing allowance already covers takerPays (the
+// normal case after --preapprove), no approval is printed at all.
+const takerPays = BigInt(quote.takerPays);
+const allowance = await pub.readContract({
+  address: USDT.address, abi: erc20Abi, functionName: 'allowance', args: [ACTIVITY_WALLET, quote.spender],
+});
+const approvalSteps = [];
+if (allowance >= takerPays) {
+  console.log(`Standing allowance ${formatUnits(allowance, USDT.decimals)} ${USDT.symbol} already covers takerPays — no approval needed.`);
+} else {
+  const apiApproval = prepareApprovalTx(firm, USDT.address); // validated against the quote
+  if (allowance > 0n) {
+    approvalSteps.push({ label: 'APPROVE RESET (USD₮ requires zeroing a non-zero allowance first)', to: USDT.address, data: approveCalldata(quote.spender, 0n) });
+  }
+  approvalSteps.push({ label: 'APPROVE', to: apiApproval.to, data: apiApproval.data });
+}
+
 const swap = prepareSwapTx(firm, ATTRIBUTION_TAG);
 console.log('\n=== Payloads for external signing (activity wallet) ===');
-if (approval) console.log(`1) APPROVE  to=${approval.to}\n   data=${approval.data}`);
-console.log(`${approval ? '2' : '1'}) SWAP (tag ${ATTRIBUTION_TAG} appended)  to=${swap.to}\n   data=${swap.data}`);
-console.log(`Quote expires at ${quote.expiresAt} — if the approval runs past it, re-run for a fresh quote.`);
+approvalSteps.forEach((s, i) => console.log(`${i + 1}) ${s.label}  to=${s.to}\n   data=${s.data}`));
+console.log(`${approvalSteps.length + 1}) SWAP (tag ${ATTRIBUTION_TAG} appended)  to=${swap.to}\n   data=${swap.data}`);
+console.log(`Quote expires at ${quote.expiresAt} (${Math.round(msLeft / 1000)}s left) — the swap must be broadcast before then, or re-run for a fresh quote.`);
+record({
+  type: 'swap_payload_prepared', rfqId,
+  amountUsdt: Number(formatUnits(takerPays, USDT.decimals)),
+  spender: quote.spender, approvalsPrinted: approvalSteps.length,
+});
 console.log(`After broadcasting the swap, run: node scripts/swap-textile.mjs --verify <txHash> --rfq ${rfqId}`);
