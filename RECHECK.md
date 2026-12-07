@@ -89,3 +89,15 @@
   - 【低危·已顺手修】takerPays>sellAmount 断言；两脚本走廊名守卫；金额拒绝指数记法；README 三处与代码对齐；付款标签随自定义地址变化。未改：agent.json 的 image/registrations（可选；registrations 注册后回填）。
   - 修复后复验：npm test 19/19 全过；demo 实时跑通；--preapprove 冒烟通过（calldata=approve(Reactor, 0.10 USD₮)）；空余额/未知走廊守卫按预期退出。本地提交 d6850e3。
 - **复检状态：两遍完成，第二遍发现已逐条修完并复验，代码层面到改无可改；剩余风险全在链下执行（推仓 + 号主签名批次 + 0.10 USD₮ 下 firm quote 是否成交），已如实列明。**
+
+## 合并轮（2026-12-07 12:53–12:56 CST，当时记）— FairGate 并入本仓，一份作品投 Track 1+2
+
+- **背景（号主 12:52 拍板）**：主会话浏览器实查确认 loops.house 一账号只有一个项目名额（界面无第二个项目入口，官方口径为「一个项目可投多条赛道」）。原定「CorridorPay 投 Track 1、FairGate 独立投 Track 2」的两份方案作废，改为合并成一份作品：CorridorPay 为主体（Track 1），FairGate 为内置付费网关模块（Track 2），共用本仓、本 tag、本主身份。
+- **合并了什么**：以 work2（FairGate 独立仓，HEAD f691ff1）的 `git archive HEAD` 只导出已跟踪文件，解入本仓 `fairgate/` 子目录，共 23 个文件：`src/`（10 个 .js：server/gate/auth/pairing/quota/vault/x402/chain/config/agent-client）、`scripts/`（build-portal/check-agent/gen-wallets/register-8004）、`portal/console.template.html`、`portal/portal.config.example.json`、`test/core.test.js`、`package.json`、`package-lock.json`、`.env.example`、`.gitignore`、`README.md`（即 fairgate/README.md）、`RECHECK.md`（模块自身复检记录，随模块保留）。未用文件系统裸拷贝，杜绝把未跟踪文件带进来。
+- **剔除了什么（密钥红线核对）**：`.keys/`（service/agent/agent2 私钥与门户配置）、`.env`（含 Agent Vault token 与 CONSOLE_URL 实值）、`node_modules/`、`data/`、`portal/console.html`（构建产物，含实值哈希）一律未进仓——与 work2 的 .gitignore 名单逐项一致；复制后另行全仓扫描 `av_` token 前缀、演示密码、私钥形态的 64 位 hex，除零地址外零命中。`fairgate/.gitignore` 随模块保留，今后在本仓内继续对 fairgate/.keys、fairgate/.env、fairgate/portal/console.html 生效。
+- **路径与依赖**：FairGate 的 config 以模块文件位置推导 root（非 cwd），移入子目录后 `.env`/`.keys` 仍指向 fairgate/ 自身，路径零改动；fairgate/ 内 `npm ci` 按其 package-lock 装 92 包（express/viem/@celo/attribution-tags），与根目录依赖互不干扰。
+- **测试结果（合并后各跑一遍）**：根目录 `npm test` 19/19 全过（attribution 5 + policy 14，与合并前一致）；`fairgate/` 内 `npm test` 10/10 全过（auth/pairing/quota/vault/x402 离线单测，与独立仓时一致）。合并前后两套均无一处因路径变更失败。
+- **顶层 README 重写**：改为一个产品叙事——Module A CorridorPay 核心（Track 1：走廊政策闸 → Textile FX 兑换 → 团队外付款）+ Module B FairGate（Track 2：Agent Vault 登录、按账户配额、x402 按次付费），两模块各自的演示路径、地址与证据位置分节写清；Track 要求对照表扩为两赛道各一份；签名清单新增第 6 步（FairGate 三笔注资）。`agent.json` 不动——主身份仍是 CorridorPay agent（活动钱包 0x111111…fefa）；FairGate 的 service/买方 agent 钱包在 README 中明确标注为「演示中的买方参与方」，不冒充主身份。
+- **docs/ 签名页**：仅在副标题下加一行 FairGate 控制台入口链接（https://pandichang.github.io/fairgate/），签名逻辑零改动；改后提取页面内联 JS 做 `node --check` 语法校验通过（原有 JSON 数据块不计），根目录测试复跑 19/19 未受影响。
+- **与迎娣 Payguard 的差异（合并后仍成立）**：迎娣作品是买方侧付款审批守卫（一道闸决定「自家 agent 能不能付这笔钱」，投 Track 2+4，含 Altana 变体）。本作品 Track 1 是汇款走廊产品（政策对象是跨境走廊，执行是真实 Textile FX 兑换 + 向 Celo Community Fund 的团队外付款）；Track 2 模块是卖方侧网关（主体是卖 API 的人，机制是 Agent Vault 登录绑定账户 + 按账户配额 + x402 结算收费）。市场侧别（买方/卖方）、机制（审批守卫/登录配额网关）、代码（三套实现各不相同）均不同，共同祖先只有「agent 动钱前先过一道检查」这一抽象想法；合并没有把两边拉近，反而把我方 Track 2 与她的 Track 2 拉开了侧别差异。README 的 Lineage 段已同步写明此对照。
+- **遗留（与前轮一致，非合并引入）**：链上证据仍全部 pending——Module A 等号主签名批次（水龙头→注册→预授权→TakerControl→兑换→付款），Module B 等三笔注资到账后跑真链演示；提交表单由主会话在证据齐后填写。

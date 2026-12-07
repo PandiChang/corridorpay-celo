@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FairGate Console — operator sign-in</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b0f14; color: #e6edf3; margin: 0; }
+  main { max-width: 520px; margin: 8vh auto; padding: 32px; background: #11161d; border: 1px solid #26313d; border-radius: 12px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: #93a5b5; margin: 0 0 24px; font-size: 14px; }
+  label { display: block; font-size: 13px; color: #93a5b5; margin: 14px 0 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c3a47; background: #0b0f14; color: #e6edf3; font-size: 15px; }
+  button { margin-top: 22px; width: 100%; padding: 11px; border: 0; border-radius: 8px; background: #35d07f; color: #06281a; font-size: 15px; font-weight: 600; cursor: pointer; }
+  #login-error { display: none; margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: #3a1520; color: #ff9db0; font-size: 14px; }
+  #dashboard { display: none; }
+  .row { margin: 14px 0; font-size: 14px; }
+  .row span { color: #93a5b5; display: block; font-size: 12px; margin-bottom: 2px; }
+  code { font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+  #pairing-code { font-size: 26px; letter-spacing: 1px; color: #35d07f; font-weight: 700; }
+  .note { font-size: 13px; color: #93a5b5; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FairGate Console</h1>
+  <p class="sub">Operator sign-in. Agents reach this page through Agent Vault and never see the password typed here.</p>
+
+  <form id="login-form" autocomplete="on">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password">
+    <button id="login-submit" type="submit">Sign in</button>
+    <div id="login-error">Sign-in failed: wrong username or password.</div>
+  </form>
+
+  <section id="dashboard">
+    <div class="row"><span>Operator account</span><strong id="account-name"></strong></div>
+    <div class="row"><span>Bound agent (ERC-8004)</span><code id="agent-address"></code></div>
+    <div class="row"><span>Pairing code — the agent presents this once to bind its key to this account</span>
+      <div id="pairing-code"></div>
+    </div>
+    <p class="note">Free quota is shared by every agent bound to this account: 3 free API calls a day,
+    then $0.01 USDT per call over x402 on Celo mainnet. The code above is derived from this account and
+    the agent address — it binds no other key.</p>
+  </section>
+</main>
+
+<script>
+  // Demo console configuration, injected by scripts/build-portal.js.
+  // In the live deployment these values come from .keys/portal.config.json
+  // (gitignored). This page is a merchant demo console, not a bank vault:
+  // the credential that matters lives in the operator's Agent Vault, and
+  // the agent only ever fills this form with mock tokens through the
+  // vault proxy.
+  const CONFIG = {
+    accountId: "__ACCOUNT_ID__",
+    accountName: "__ACCOUNT_NAME__",
+    agentAddress: "__AGENT_ADDRESS__",
+    username: "__CONSOLE_USERNAME__",
+    passwordSha256: "__PASSWORD_SHA256__",
+    pairingSecret: "__PAIRING_SECRET__",
+  };
+
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  document.getElementById("login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const user = document.getElementById("username").value.trim();
+    const pass = document.getElementById("password").value;
+    const hash = await sha256Hex(pass);
+    if (user !== CONFIG.username || hash !== CONFIG.passwordSha256) {
+      document.getElementById("login-error").style.display = "block";
+      return;
+    }
+    const codeHex = await sha256Hex(`${CONFIG.pairingSecret}|${CONFIG.accountId}|${CONFIG.agentAddress.toLowerCase()}`);
+    document.getElementById("pairing-code").textContent = "FG-" + codeHex.slice(0, 10).toUpperCase();
+    document.getElementById("account-name").textContent = CONFIG.accountName;
+    document.getElementById("agent-address").textContent = CONFIG.agentAddress;
+    document.getElementById("login-form").style.display = "none";
+    document.getElementById("dashboard").style.display = "block";
+  });
+</script>
+</body>
+</html>
