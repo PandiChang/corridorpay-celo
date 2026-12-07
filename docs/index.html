@@ -868,7 +868,7 @@ async function onLoadPayload() {
     if (BigInt(p.takerPays) > ethers.parseUnits(String(p.amountStr), USDT.decimals)) throw new Error('报价要扣的钱比本单金额还多，已拒绝。一分钱没花。');
     if (p.tag !== ATTRIBUTION_TAG) throw new Error('报价里没有比赛 tag，已拒绝');
     const left = Date.parse(p.expiresAt) - Date.now();
-    if (!Number.isFinite(left) || left < 40000) throw new Error('这份报价已过期或只剩不到 40 秒，等管线重新发一份再点载入。一分钱没花。');
+    if (!Number.isFinite(left) || left < 20000) throw new Error('这份报价已过期或只剩不到 20 秒，等管线重新发一份再点载入。一分钱没花。');
     payloadQuote = p;
     $('payload-pay').textContent = ethers.formatUnits(BigInt(p.takerPays), USDT.decimals) + ' USD₮';
     $('payload-get').textContent = '≈ ' + ethers.formatUnits(BigInt(p.buyAmount), WCOP.decimals) + ' wCOP';
