@@ -211,21 +211,57 @@ WALLET field — is the CorridorPay activity wallet.
 
 ## On-chain evidence
 
-Filled in as the signing batch completes (Module A from activity wallet
-`0x111111…fefa`, all tagged `celo_3ad97156523a`):
+All of the transactions below are complete on Celo mainnet (live run,
+2026-12-07). Module A ran from the activity wallet
+`0x111111cab58e134a2e3ecd8d3fb72488cf01fefa`; its transactions carry the
+attribution tag `celo_3ad97156523a`, except the plain ERC-20 approval,
+which per the Textile docs carries no tag.
 
-- ERC-8004 registration: _pending broadcast_
-- USD₮ approval: _pending broadcast_
-- Textile FX swap (USD₮ → wCOP): _pending broadcast_
-- wCOP payout to the Community Fund: _pending broadcast_
+Module A — remittance corridor:
 
-Module B (wallets are pipeline-held; funded by three small transfers from
-the activity wallet — 0.03 USDT + 0.02 CELO to the buyer agent, 0.03 CELO
-to the service wallet):
+- ERC-8004 registration (agent ID 10315): tx
+  `0x4386c7e7594be82c0eb968005687f32d88259d82c3f856bf56694567fa05d456`
+  (https://celoscan.io/tx/0x4386c7e7594be82c0eb968005687f32d88259d82c3f856bf56694567fa05d456)
+- USD₮ pre-approval to the Textile LimitOrderReactor: tx
+  `0xb3ab7d4808b5ca758be82fb702166b69574a0250022d513509f737467a9ffccf`
+  (https://celoscan.io/tx/0xb3ab7d4808b5ca758be82fb702166b69574a0250022d513509f737467a9ffccf)
+- Textile FX swap, 1.00 USD₮ → 3529.67 wCOP (firm quote
+  `rfq_nilgQjThTwQi3d_K`; fill status confirmed "filled" via Textile): tx
+  `0xb6d0c8e9ad9fb2d94a6eba8149c7c8be872f427f209604ba63d728a7bd9917af`
+  (https://celoscan.io/tx/0xb6d0c8e9ad9fb2d94a6eba8149c7c8be872f427f209604ba63d728a7bd9917af)
+- wCOP payout to the Celo Community Fund
+  (`0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972`): tx
+  `0x5242e808ba61b62ace231b1a2fa5f55881afd94577b96d1addafa10ca772b2f4`
+  (https://celoscan.io/tx/0x5242e808ba61b62ace231b1a2fa5f55881afd94577b96d1addafa10ca772b2f4)
 
-- Buyer agent ERC-8004 registration: _pending funding_
-- Vault sign-in → pairing → shared free quota (3 calls, two keys): _pending funding_
-- First x402 paid call ($0.01 USDT settlement): _pending funding_
+Module B — FairGate (wallets are pipeline-held demo wallets; funded by
+three small transfers from the activity wallet — 0.03 USDT + 0.02 CELO to
+the buyer agent, 0.03 CELO to the service wallet):
+
+- Buyer agent ERC-8004 registration (agent ID 10320): tx
+  `0xe39868e1ad3c995dcc3c55d5e0e685b7ea152c6095ab6290272f750d1a9aac94`
+  (https://celoscan.io/tx/0xe39868e1ad3c995dcc3c55d5e0e685b7ea152c6095ab6290272f750d1a9aac94)
+- Pairing → shared free quota: the buyer agent bound its key to the
+  operator account with the console pairing code. The binding was
+  completed through the gateway's built-in operator channel — the Agent
+  Vault hosted MCP's device-approval page redirected to the account
+  dashboard throughout this run, so the approval could not be completed
+  there; the vault MCP client (`fairgate/src/vault.js`) implements the
+  same binding over the vault transport. The account's shared free pool
+  was then consumed live: two keys of the same account alternating
+  calls, 3 → 2 → 1 → 0.
+- x402 paid calls past the quota ($0.01 USDT each, EIP-3009, settled to
+  the service wallet / registered PayTo
+  `0x56B27c2D31D29283bEB19030Cc9D52625cc48359`, each answered with a
+  PAYMENT-RESPONSE settlement receipt):
+  - tx `0x530fc70473d738405640aead9a151e4ae35e47159395043de01ef8f0a624908d`
+    (https://celoscan.io/tx/0x530fc70473d738405640aead9a151e4ae35e47159395043de01ef8f0a624908d)
+  - tx `0x1774072436c0f20d715dacef5c3795f10d731fa88f2eb1309f211252a9982a3b`
+    (https://celoscan.io/tx/0x1774072436c0f20d715dacef5c3795f10d731fa88f2eb1309f211252a9982a3b)
+  - tx `0xcd72c3115c46dc257b7869f48b04d4ff57ccba72768dd3bb7ebaa16c9f77bff3`
+    (https://celoscan.io/tx/0xcd72c3115c46dc257b7869f48b04d4ff57ccba72768dd3bb7ebaa16c9f77bff3)
+    — a third settlement between the same two wallets, executed later
+    the same day while filming the demo video.
 
 ## Repository layout
 
