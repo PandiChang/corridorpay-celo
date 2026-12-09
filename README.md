@@ -106,8 +106,11 @@ treasury unambiguously outside this team:
 Live dry run on 2026-12-07 (read-only, nothing broadcast): the Textile
 preview quoted `0.10 USD₮ → ≈354.46 wCOP`, and the policy gate returned
 ALLOW. Note the dry run checks policy against the live *preview* rate —
-no firm quote exists until the TakerControl proof is signed. Reproduce
-with `npm run demo`.
+no firm quote exists until the TakerControl proof is signed. That
+0.10 USD₮ run was the read-only dry-run preview only; the trade actually
+executed was **1.00 USD₮ → 3529.67 wCOP** (see
+[On-chain evidence](#on-chain-evidence), swap tx `0xb6d0c8e9…`).
+Reproduce with `npm run demo`.
 
 One honest caveat, verified against the Textile docs: the RFQ firm-quote
 minimum defaults to **$1 of notional** on mainnet, while the event faucet
